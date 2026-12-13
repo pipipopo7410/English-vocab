@@ -777,3 +777,8 @@ body .app-shell{min-height:0}
  #view-root .grammar-menu{gap:5px;padding:0}
  #view-root .grammar-grid .option{font-size:15px;padding:4px}
 }
+#view-root .goal-btn em{font-size:clamp(12px,1.8vmin,16px);font-style:normal;color:#365576;white-space:nowrap}
+#view-root .goal-btn b{font-size:clamp(16px,2.7vmin,23px);white-space:nowrap}
+#view-root #gap-stats{display:block!important;white-space:pre-line;line-height:1.4;font-size:clamp(13px,2vmin,18px);color:#6b522c;letter-spacing:0}
+#view-root .gap-total{font-weight:700;color:#265682}
+#view-root #gap-retry{margin-top:12px}
