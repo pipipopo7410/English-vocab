@@ -555,9 +555,9 @@ let currentExample='';
 const prepChoices={in:'在…裡／年、月',on:'在…上／特定日期',at:'在某個時刻或地點',for:'持續一段時間',since:'自從',during:'在…期間',by:'在…之前／藉由',from:'從',to:'到',with:'和…一起',under:'在…下方',between:'在兩者之間',behind:'在…後面','in front of':'在…前面','next to':'緊鄰','a lot of':'許多',of:'…的',about:'關於',into:'進入',off:'離開',out:'往外'};
 const prepRows=[
  ['in','on at for','My birthday is __ July.','我的生日在七月。','月份用 in'],
- ['on','at in for','Our class went to the park __ Monday morning.','我們班星期一早上去了公園。','特定某一天的早上用 on'],
+ ['on','at in of','Our class went to the park __ Monday morning.','我們班星期一早上去了公園。','特定某一天的早上用 on'],
  ['at','on in for','The game starts __ six thirty.','比賽六點半開始。','確切時刻用 at'],
- ['in','at on for','We often swim __ the afternoon.','我們經常在下午游泳。','一般的下午用 in'],
+ ['in','at on of','We often swim __ the afternoon.','我們經常在下午游泳。','一般的下午用 in'],
  ['on','at in for','We opened our gifts __ Christmas Day.','我們在聖誕節當天拆禮物。','特定節日當天用 on'],
  ['in','on at for','My sister was born __ 2011.','我妹妹出生於二〇一一年。','年份用 in'],
  ['at','on in for','We can see the stars __ night.','我們在夜裡看得見星星。','固定用法 at night'],
@@ -572,30 +572,112 @@ const prepRows=[
  ['in front of',['behind','next to','under'],'I am standing __ my brother in line. He is right behind me.','排隊時我站在弟弟前面，他就在我正後方。','前方用 in front of'],
  ['a lot of','at on from','We had __ rain last night.','昨晚下了很多雨。','a lot of 可以接不可數名詞'],
  ['by','at on with','Do you usually go to school __ bus?','你通常搭公車上學嗎？','by 加交通工具，不加冠詞'],
- ['on','in at by','I missed the bus and went to school __ foot.','我錯過公車，走路去上學。','步行用 on foot'],
- ['with','in on at','I went to the movies __ my friends.','我和朋友一起去看電影。','與人同行用 with']
+ ['on','in at between','I missed the bus and went to school __ foot.','我錯過公車，走路去上學。','步行用 on foot'],
+ ['with','in on during','I went to the movies __ my friends.','我和朋友一起去看電影。','與人同行用 with']
 ];
-function prepQuiz(deck=shuffle([...prepRows]),i=0){
+Object.assign(prepChoices,{until:'直到',before:'在…之前',after:'在…之後',above:'在…上方',below:'在…下方',over:'在…上方',across:'橫越',through:'穿過',along:'沿著','out of':'從…裡面出來',without:'沒有','a few':'幾個','a little':'一點','a lot':'很多','a lid':'一個蓋子',many:'許多（可數）',much:'很多（不可數）'});
+function verbDeck(){
+ const cues=[
+  ['Did I __ @?','我有#嗎？','did 後接原形'],
+  ['I __ @ yesterday.','我昨天#了。','yesterday 用過去式'],
+  ['I have already __ @.','我已經#了。','have 後接過去分詞']
+ ];
+ const sharedDeck=window.verbPractice.map((line,index)=>{
+  const [en,zh]=line.split('|'),[base,past,pp,third,ing,...rest]=en.split(' ');
+  const forms=[base,past,pp,third,ing],labels=['原形','過去式','過去分詞','第三人稱單數','現在分詞'];
+  const meanings={};
+  forms.forEach((form,i)=>meanings[form]=[meanings[form],labels[i]].filter(Boolean).join('／'));
+  meanings['to '+base]='不定詞';
+  return cues.map(([sentence,translation,hint],i)=>{
+   const key=forms[i],other=shuffle([...new Set(forms)].filter(f=>f!==key)).slice(0,3);
+   if(other.length<3)other.push('to '+base);
+   if(i===0&&index%2){sentence='I will __ @.';translation='我會#。';hint='will 後接原形'}
+   if(i===1&&index%2){sentence='I __ @ last week.';translation='我上週#了。';hint='last week 用過去式'}
+   const gloss={...meanings,[key]:labels[i]};
+   if(base==='feel'&&i===2){sentence='I have never __ @.';translation='我從來沒有感覺這麼好。'}
+   return [key,other,sentence.replace('@',rest.join(' ')),translation.replace('#',zh),hint,gloss,forms.slice(0,3).join(' → ')]
+  })
+ })
+ const special=window.specialForms.map(([line,...items],n)=>{
+  const forms=line.split(' '),labels=['原形','過去式','過去分詞','第三人稱單數','現在分詞'];
+  const meanings={['to '+forms[0]]:'不定詞'};
+  forms.forEach((word,j)=>meanings[word]=meanings[word]&&meanings[word]!=='不定詞'?meanings[word]+'／'+labels[j]:labels[j]);
+  return items.map((item,j)=>{
+   const f=forms[j],parts=item.split('|'),other=[...new Set([...forms,'to '+forms[0]])].filter(x=>x!==f&&!(n===1&&j===2&&x==='got')).slice(0,3);
+   if(!n&&j===1){other[2]='were';meanings.were='過去式（複數或 you）'}
+   const tip=j===0?['will','can','do not','Do','want to','may','will','Did','Do','can'][n]+' 後接原形':j===1?(!n?'She 的過去式用 was':'過去的事件用過去式'):'have 或 has 後接過去分詞';
+   return [f,other,...parts,tip,{...meanings,[f]:labels[j]},!n?'be → was / were → been':n===1?'get → got → gotten（美式）':forms.slice(0,3).join(' → ')]
+  })
+ });
+ return [...sharedDeck,...special]
+}
+function parseGrammar(line){
+ const [key,alt,...rest]=line.split('|');
+ return [key,alt.split(alt.includes(',')?',':' '),...rest]
+}
+function grammarMenu(){
  clearTimeout(advanceTimer);view='prep';
- const [key,other,en,zh,reason]=deck[i],options=shuffle([key,...(Array.isArray(other)?other:other.split(' '))]);
- ROOT.innerHTML=`<section class="quiz-card gap-card"><div class="quiz-inline"><button id="quiz-back" class="button outline">← 返回</button><b>${i+1} / ${deck.length}</b>${progressBarOnly(i,deck.length)}</div>
- <div class="question-block"><div class="context-example"><div class="example-row"><span>in · on · at</span><button class="listen-btn" id="sound-sentence">🔊 Listen</button></div><p>${esc(en.replace('__','______'))}</p></div></div>
+ const verbs=verbDeck(),extra=window.morePreps.map(parseGrammar);
+ const groups=[
+  ['三態混合',verbs.flat()],
+  ...['原形','過去式','過去分詞'].map((name,i)=>[name,verbs.map(v=>v[i])]),
+  ['時間',[...prepRows.slice(0,10),...extra.slice(0,15)]],
+  ['位置',[...prepRows.slice(10,16),...extra.slice(15,22)]],
+  ['移動',[...prepRows.slice(17,19),...extra.slice(22,30)]],
+  ['常見搭配',[prepRows[19],...extra.slice(30)]],
+  ['數量與片語',[prepRows[16],...window.phrasePractice.map(parseGrammar)]]
+ ];
+ ROOT.innerHTML=`<section class="grammar-menu"><button class="button outline" id="quiz-back">← 克漏字</button>
+ <h2>動詞三態</h2><div class="grammar-grid">${groups.map(([name,list],i)=>
+ (i===4?'</div><h2>介系詞與片語</h2><div class="grammar-grid">':'')+`<button class="option" data-set="${i}">${name} <small>${list.length} 題</small></button>`).join('')}</div></section>`;
+ pkEl('quiz-back').onclick=()=>startPractice('cloze');
+ ROOT.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{
+  const [name,rows]=groups[b.dataset.set];
+  let deck=shuffle(rows.slice());
+  if(+b.dataset.set===0){
+   const order=shuffle(verbs.slice());
+   deck=[0,1,2].flatMap(round=>order.map((v,i)=>v[(i+round)%3]))
+  }
+  prepQuiz({name,deck,start:0,miss:new Set()})
+ })
+}
+function grammarResult(run){
+ const {deck,start,miss}=run,end=Math.min(deck.length,start+10),total=end-start;
+ ROOT.innerHTML=`<section class="grammar-menu"><h2>${esc(run.name)} · 本輪完成</h2><p>首次答對 ${total-miss.size} / ${total}</p>
+ ${miss.size?'<button class="button" id="again">重練錯題</button>':''}
+ <button class="button" id="more">${end===deck.length?'再練一輪':'下一組 · '+Math.min(10,deck.length-end)+' 題'}</button>
+ <button class="button outline" id="quiz-back">回選練</button></section>`;
+ if(run.resume)pkEl('more').textContent=run.resume.start+10<run.resume.deck.length?'接續下一組':'再練整組';
+ if(miss.size)pkEl('again').onclick=()=>prepQuiz({...run,deck:shuffle([...miss]),start:0,miss:new Set(),resume:run.resume||run});
+ pkEl('more').onclick=()=>{const source=run.resume||run;
+  const next=source.start+10;
+  prepQuiz({...source,start:next>=source.deck.length?0:next,miss:new Set()})
+ };
+ pkEl('quiz-back').onclick=grammarMenu
+}
+function prepQuiz(run,i=0){
+ const {deck,start}=run,total=Math.min(deck.length-start,10);
+ clearTimeout(advanceTimer);view='prep';
+ const [key,other,en,zh,reason,gloss=prepChoices,forms]=deck[start+i],options=shuffle([key,...(Array.isArray(other)?other:other.split(' '))]);
+ ROOT.innerHTML=`<section class="quiz-card gap-card"><div class="quiz-inline"><button id="quiz-back" class="button outline">← 返回</button><b>${i+1} / ${total}</b>${progressBarOnly(i,total)}</div>
+ <div class="question-block"><div class="context-example"><div class="example-row"><span>${forms?'Verb forms':'Fill in the blank'}</span><button class="listen-btn" id="sound-sentence">🔊 Listen</button></div><p>${esc(en.replace('__','______'))}</p></div></div>
  <div class="options">${options.map(v=>`<button class="option" data-prep="${v}">${v}</button>`).join('')}</div><div id="answer-box" hidden></div></section>`;
  const p=pkEl('sound-sentence').closest('.context-example').querySelector('p');
  pkEl('sound-sentence').onclick=()=>speak(p.textContent.replace('______',' ... '));
- pkEl('quiz-back').onclick=()=>startPractice('cloze');
+ pkEl('quiz-back').onclick=grammarMenu;
  const buttons=[...ROOT.querySelectorAll('[data-prep]')];
  for(const b of buttons)b.onclick=()=>{
   b.disabled=true;
-  if(b.dataset.prep!==key){b.classList.add('wrong');return}
+  if(b.dataset.prep!==key){run.miss.add(deck[start+i]);b.classList.add('wrong');return}
   b.classList.add('correct');
   p.textContent=en.replace('__',key);
   revealTranslation(p,zh);
-  for(const x of buttons){x.disabled=true;const t=document.createElement('small');t.textContent=prepChoices[x.dataset.prep];x.append(t)}
+  for(const x of buttons){x.disabled=true;const t=document.createElement('small');t.textContent=(!forms&&x===b&&({'使用工具用 with':'用','被動語態的動作者用 by':'由','從現在起多久後用 in':'…之後','be good at 擅長':'在…方面','wait for 等候':'等候的對象','listen to 聆聽':'聆聽的對象','be afraid of 害怕':'害怕的對象','be interested in 對…有興趣':'對','different from 與…不同':'與'})[reason])||gloss[x.dataset.prep];x.append(t)}
   const panel=pkEl('answer-box');panel.hidden=false;panel.className='answer-panel';
-  panel.innerHTML=`<span>${esc(reason)}</span><button class="button" id="quiz-next">${i+1<deck.length?'下一題 →':'回克漏字'}</button>`;
-  ROOT.querySelector('.progress-track>div').style.width=(i+1)/deck.length*100+'%';
-  pkEl('quiz-next').onclick=()=>i+1<deck.length?prepQuiz(deck,i+1):startPractice('cloze')
+  if(forms){const line=document.createElement('strong');line.className='forms';line.textContent=forms;p.parentElement.append(line)}
+  panel.innerHTML=`<span>${esc(reason)}</span><button class="button" id="quiz-next">${i+1<total?'下一題 →':'本輪成果'}</button>`;
+  ROOT.querySelector('.progress-track>div').style.width=(i+1)/total*100+'%';
+  pkEl('quiz-next').onclick=()=>i+1<total?prepQuiz(run,i+1):grammarResult(run)
  }
 }
 function revealTranslation(p,zh){
@@ -782,12 +864,12 @@ function renderQuiz(isExtra=false){view=isExtra?'extra-quiz':'quiz';clearTimeout
  const familiar=prior?.stage>=2&&prior.lastSuccess!==today()&&!d.fails[w.id];
  currentExample=gap||familiar?CLOZE[w.id][1]:intro[w.id]||CLOZE[w.id][1];
  const example=showSentence(currentExample,w.word,mode!=='e2c');
- ROOT.innerHTML=`<section class="quiz-card ${gap?'gap-card':''}"><div class="quiz-inline"><button id="quiz-back" class="button outline">← 返回</button><b>${d.passed.length} / ${d.goal}</b>${progressBarOnly(d.passed.length,d.goal)}${gap?'<button class="listen-btn" id="prep">in · on · at</button>':''}</div>
+ ROOT.innerHTML=`<section class="quiz-card ${gap?'gap-card':''}"><div class="quiz-inline"><button id="quiz-back" class="button outline">← 返回</button><b>${d.passed.length} / ${d.goal}</b>${progressBarOnly(d.passed.length,d.goal)}${gap?'<button class="listen-btn" id="prep">三態／介系詞</button>':''}</div>
  <div class="question-block"><div class="quiz-prompt">${mode==='e2c'?'英翻中':gap?'':'中翻英 · 選練'}</div>
  <div class="word-row"><div class="quiz-word ${question.length>9?"long-term":""}">${esc(question)}</div><button id="sound-btn" type="button" class="listen-btn" ${mode!=='e2c'?'hidden':''} aria-label="朗讀單字">🔊 聽單字</button></div>
  <div class="context-example"><div class="example-row"><span class="example-mark">例句</span><button id="sound-sentence" type="button" class="listen-btn" aria-label="朗讀情境例句">🔊 聽例句</button></div><p>${esc(example)}</p></div></div><div id="options" class="options">${choices.map(option=>`<button class="option" data-opt="${esc(option.id)}">${esc(mode==='e2c'?option.chinese:option.word)}</button>`).join('')}</div><div id="answer-box" hidden></div><div class="quiz-bottom"><button id="quiz-next" class="button" hidden>下一題 →</button></div></section>`;
  ROOT.querySelector('#quiz-back').onclick=()=>showView('home');ROOT.querySelector('#sound-btn').onclick=()=>speak(w.word);ROOT.querySelector('#sound-sentence').onclick=()=>speak(ROOT.querySelector('.context-example p').textContent.replace(/_{3,}/g,' ... '));
- if(gap){pkEl('prep').onclick=()=>prepQuiz();ROOT.querySelector('.word-row').hidden=true;ROOT.querySelector('.example-mark').textContent='Fill in the blank';ROOT.querySelector('#sound-sentence').textContent='🔊 Listen'}
+ if(gap){pkEl('prep').onclick=grammarMenu;ROOT.querySelector('.word-row').hidden=true;ROOT.querySelector('.example-mark').textContent='Fill in the blank';ROOT.querySelector('#sound-sentence').textContent='🔊 Listen'}
 
  ROOT.querySelectorAll('[data-opt]').forEach(b=>b.addEventListener('click',()=>answer(b.dataset.opt)));
  ROOT.querySelector('#quiz-next').onclick=()=>{clearTimeout(advanceTimer);if(d.finished){isExtra?showExtraFinished(d):showFinished(d);}else renderQuiz(isExtra);};
