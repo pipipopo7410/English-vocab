@@ -449,3 +449,26 @@ main{min-width:0}
  .task-hero-head .hero-date b{font-size:20px}
  .top-actions .text-button{font-size:11px;padding:5px 6px}
 }
+
+/* 考前專項練習的非阻斷性提示：直接在題目頁顯示 */
+.practice-note{margin:2px 0 14px;padding:10px 13px;border-radius:12px;background:#eaf4ff;color:#416b91;font-size:13px;line-height:1.5;font-weight:600;border:1px solid #d7e8fa;}
+@media(max-width:600px){.practice-note{margin:2px 0 10px;padding:9px 11px;font-size:12px;}}
+.duel{max-width:760px;margin:auto;text-align:center}
+.duel select,.duel input,#seat{padding:12px;border:1px solid #aacfe5;background:white;border-radius:14px;color:#184269;font:inherit;max-width:100%}
+.duel .actions{margin:20px 0;justify-content:center;flex-wrap:wrap}
+.duel h1{font-size:clamp(26px,5vw,42px);margin:16px auto;overflow-wrap:anywhere}
+.duel small,.duel strong{color:#1766af;font-weight:800;letter-spacing:.04em}
+.pkline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.pkline progress{width:48%;accent-color:#149875;height:22px}
+#hp2{accent-color:#ea7042;transform:scaleX(-1)}
+.pkopts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pkopts button{height:auto;min-height:66px;white-space:normal}
+.pkopts .good:disabled{background:#c5f6de;color:#16553b;opacity:1}
+.pkopts .bad:disabled{background:#ffe2de;color:#921c21;opacity:1}
+.seatbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px;background:white;border-radius:20px;margin-bottom:16px;color:#18395b;font-weight:700}
+.seatbar input{width:74px;font:inherit;text-align:center;border:1px solid #acd1ec;border-radius:12px;padding:10px}
+.seatbar small{font-size:14px;font-weight:500;color:#526680}
+@media(max-width:500px){.seatbar{gap:8px;padding:12px}.seatbar button{width:auto;flex:1;min-width:64px;padding:10px}.seatbar small{width:100%}}
+#welcome{padding:16px 22px;border-radius:20px;background:linear-gradient(105deg,#fff5d9,#fffdf5);border:1px solid #ffe4a1;margin-bottom:16px;display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;color:#484330;line-height:1.6}
+#welcome b{color:#795019;font-size:1.15rem}
+#welcome span{font-weight:600}

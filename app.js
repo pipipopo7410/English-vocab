@@ -1,11 +1,11 @@
-/* 單字日課 v3.8 — 純前端學習引擎 + 可選 Supabase 雲端帳號 */
+/* 升B衝A v5.0 — Firebase */
 (()=>{'use strict';
 const EXAM='2027-05-15', FINAL_STUDY='2027-05-14', GOALS=[15,30,50], GOAL_NAMES={15:'輕量組・浮動',30:'標準組',50:'考前衝刺組'};
 const ROOT=document.getElementById('view-root');
-let WORDS=[],WORDS_BY_ID=new Map(),supabase=null,cloudUser=null,view='home',cloudReady=false,syncStatus='local',pendingSync=false,syncTimer=null,installPrompt=null,stateRevision=0;
+let WORDS=[],WORDS_BY_ID=new Map(),view='home',syncStatus='local',syncTimer=null,installPrompt=null,stateRevision=0;
 let localKey='vocab-daily-v3:guest',S=emptyState(),activeWordId=null,activeMode='e2c',answered=false,lastCorrect=false;
 let calendarCursor='',libraryPage=0,libraryQuery='',libraryLevel='all';
-let syncChain=Promise.resolve(),toastTimer=null,advanceTimer=null,libraryTopic='all';
+let syncChain=Promise.resolve(),toastTimer=null,advanceTimer=null,libraryTopic='all',currentPracticeMode=null;
 function mobileMode(){return window.matchMedia('(max-width: 830px)').matches;}
 function closeMobileMenu(){const nav=document.querySelector('.side-nav'),t=document.getElementById('mobile-menu-toggle');if(!nav||!t)return;nav.classList.remove('open');t.setAttribute('aria-expanded','false');document.body.classList.remove('menu-open');}
 function toggleMobileMenu(){const nav=document.querySelector('.side-nav'),t=document.getElementById('mobile-menu-toggle');if(!nav||!t||!mobileMode())return;const open=nav.classList.toggle('open');t.setAttribute('aria-expanded',open?'true':'false');document.body.classList.toggle('menu-open',open);}
@@ -54,7 +54,7 @@ function chooseUnseen(count,already){const groups=TOPICS.map(topic=>({topic,arr:
  return selected;
 }
 
-function emptyState(){return {settings:{goal:30,nickname:'本機使用者',voiceRate:0.86},progress:{},days:{},extraSession:null,updatedAt:null};}
+function emptyState(){return {settings:{goal:30,nickname:'本機使用者',voiceRate:0.86},progress:{},days:{},extraSession:null,practiceSessions:{},updatedAt:null};}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function dateTaipei(d=new Date()){const obj=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));return `${obj.year}-${obj.month}-${obj.day}`;}
 function addDays(date,number){const d=new Date(`${date}T12:00:00+08:00`);d.setUTCDate(d.getUTCDate()+number);return dateTaipei(d);}
@@ -63,18 +63,232 @@ function formatDay(day){return day.replaceAll('-','/');}
 function today(){return dateTaipei();}
 function yesterday(){return addDays(today(),-1);}
 function notify(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4200);}
-function loadLocal(k){try{const d=JSON.parse(localStorage.getItem(k));if(d && d.settings && d.progress && d.days)return {...emptyState(),...d};}catch(e){}return emptyState();}
-function updateSyncTag(){const el=document.getElementById('connect-tag');if(!el)return;
- const label={local:'本機記錄',pending:'待備份',synced:'☁ 已備份',error:'⚠ 備份失敗'};
- el.textContent=cloudUser?(label[syncStatus]||'帳號已登入'):(localKey!=='vocab-daily-v3:guest'?'離線・待登入':'本機記錄');el.title=cloudUser?'進度保存於本機與帳號雲端':(localKey!=='vocab-daily-v3:guest'?'正在使用此裝置最近登入帳號的本機快取，登入並同步後才有雲端備份':'未登入時，進度僅保存於此裝置');
- const note=document.getElementById('sync-indicator');if(note)note.textContent=cloudUser?(label[syncStatus]||'帳號已登入'):(localKey!=='vocab-daily-v3:guest'?'待重新登入並同步':'尚未登入 · 僅本機保存');
+function normalizeState(d){const state={...emptyState(),...d,practiceSessions:{...(d.practiceSessions||{})}};
+ // 舊版自主練習和額外新字共用欄位：自動搬到專屬欄位，避免切換時互相覆蓋。
+ if(state.extraSession?.kind==='practice'&&PRACTICE_MODES.includes(state.extraSession.mode)){
+  const mode=state.extraSession.mode,old=state.practiceSessions[mode];
+  if(!old||(!old.finished&&state.extraSession.startedAt>old.startedAt))state.practiceSessions[mode]=state.extraSession;
+  state.extraSession=null;
+ }
+ return state;}
+function loadLocal(k){try{const d=JSON.parse(localStorage.getItem(k));if(d && d.settings && d.progress && d.days)return normalizeState(d);}catch(e){}return emptyState();}
+const notes=[
+ "先挑一個你還不熟的字，今天就從它開始。",
+ "昨天想了很久的字，今天也許一眼就認得了。",
+ "有些字要見好幾次才會熟。今天又見了一次，很好。",
+ "今天願意打開來練，就已經跨過最難的那一步了。",
+ "試著把剛學的字放進一句跟自己有關的話裡吧。",
+ "遇到似曾相識的字，給自己幾秒鐘，說不定想得起來。",
+ "上次答錯的那一題，今天有機會親手把它改對。",
+ "累的時候，練幾個就好。你可以照自己的步調來。",
+ "能說出哪兩個字容易搞混，也是一種進步。",
+ "今天讀過的字，說不定下次就在閱讀測驗裡遇見了。",
+ "有沒有一個字，以前覺得很難，現在卻很順了？",
+ "先猜猜看，再看答案。猜錯了也值得知道原因。",
+ "就算這幾天很忙，今天還是可以接著往下走。",
+ "你願意再試一次，我很欣賞這份耐心。",
+ "念出來聽聽看，有時候耳朵比眼睛更早認出它。",
+ "如果這一題特別難，就先把它圈在心裡，等等再會會它。",
+ "今天多認得一個字，以後讀文章就少一個地方要停下來。",
+ "答對時也停一下，讓自己享受那個「我知道！」的瞬間。",
+ "一個字能從看不懂變成熟悉，靠的就是像今天這樣的練習。",
+ "今天想挑戰幾題？選一個自己做得到的目標吧。",
+ "有些進步藏在你比上次少猶豫的那幾秒裡。",
+ "要是剛才選錯了，看看正解和你的答案差在哪裡。",
+ "想像一下，這個字會出現在你喜歡的哪首歌裡？",
+ "讀書有順有卡，卡住的那一天也算數。",
+ "你可以慢慢來，讓每一題都有時間想清楚。",
+ "還記得第一天的自己嗎？現在的你已經多了一些經驗。",
+ "試著先遮住選項，看看腦中會冒出哪個意思。",
+ "今天能專心幾分鐘，就好好用這幾分鐘。",
+ "一個常常忘記的字，值得你多給它一次機會。",
+ "練完這一輪，挑一個最有印象的字帶走吧。",
+ "你可以對自己的答案好奇。剛才是什麼線索讓你選它？",
+ "偶爾停幾天也沒關係，歡迎回來。",
+ "今天試試看，把最長的那個字分成幾段來念。",
+ "願意回頭看錯題，這份勇氣很實在。",
+ "能在兩個選項之間找到差別，你對這個字就更熟了一點。",
+ "在腦中畫一張圖，替今天的新字找個好記的位置。",
+ "別急著算還剩多少，先把眼前這個字認清楚。",
+ "有時候看懂一個關鍵字，整句話就突然通了。",
+ "下一次遇見它，你會多一條想起來的線索。",
+ "試著當一次小老師，把剛才那一題講給自己聽。",
+ "今天的狀態如果不錯，來挑戰一個以前常避開的字吧。",
+ "有把握的題目，放心相信自己的判斷。",
+ "把兩個常弄混的字放在一起看，說不定今天就分得清了。",
+ "遇到陌生的字，可以先從你看得懂的部分下手。",
+ "讀完一個例句，想想看，誰會在什麼時候說這句話？",
+ "你願意花時間補起一個小地方，這件事很值得。",
+ "這一輪結束後，記得讓眼睛休息一下。",
+ "每次重新想起一個字，都是一次成功的練習。",
+ "今天如果只記住一個字，你最想記住哪一個？",
+ "看到熟悉的字，也可以試試第二種意思。",
+ "剛剛那題如果特別有趣，放學後可以考考同學。",
+ "有些字第一次見面很陌生，多碰幾次就像老朋友了。",
+ "以前要靠選項才能認出來，現在能自己想起來，這就很厲害。",
+ "今天替自己留一點時間，做完一件小小的事。",
+ "試著找找看，今天哪一個字跟你的生活最近？",
+ "一道題目想得比昨天更仔細，也值得給自己一個肯定。",
+ "放慢一點，看看例句裡藏了什麼提示。",
+ "把握今天願意練習的這一刻，從第一題開始吧。",
+ "等一下收起手機前，試著回想剛才最想記住的那個字。",
+ "又一起練完了六十天。這份耐心，值得你為自己拍拍手。"
+];
+let classNames={},classId='';
+async function prepareClass(){
+ const fromLink=new URLSearchParams(location.hash.slice(1)).get('class');
+ const token=fromLink||localStorage.getItem('eng5:class');
+ if(!token)return;
+ try{
+  const buf=Uint8Array.from(atob('xXzWsSw38xvruCuWYq+8tInnlS900F8geRLrW+KttZSCOQIvqgAMcKD3acmUFrhMe3tJlBF1SrTEknJ1SbBheNQ+a740WFnzJLKb/3zdbASmxfDBX6bEja2WtBbjVVbd1JxKTgIusUmzuSJuvKSKpd7KyGTvotPA+rADAbSwjQO1kAaQtnO7Q7ttiM2ns+9J840ZKpOFVJa3TO+NvezaRv4dyjPWbztMXxZeXpqXyfzY7/gJ8cyk0S2Ms01bIijCN2ruSmvI5mLpFJpISkZh1W9p3WmUNnkDuvK7lFcbBj14yazc3wYxwSAhAMZKYl6+pp6SwDpPZgmbciaZ7AB3eFJ2uYEmiIPDJ+cziJEklXrXpV7qggJP6Ist1Ay0n0LMb6GibsLIrNXEZbkETKOQ2q8maN9FWFxlzhkvrJLHXrNFrQ+TCCrJyaD1swMn4xKORU+PIRE6DDTsSeNYHQWG3G8Goe+AXneW1AIMbg/8z6AeIyv99XN8ZPy4dNlQkm9DiGSYq9IEa6YRfQBac942N3z/nOwo8Y+URm/VYcZjZOZNUhfcKKgKsMk/'),ch=>ch.charCodeAt(0));
+  const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)),'AES-GCM',false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+  classNames=JSON.parse(new TextDecoder().decode(plain));
+  classId=await hash('class:'+token);
+  localStorage.setItem('eng5:class',token);
+  if(fromLink)history.replaceState(null,'',location.pathname+location.search);
+ }catch{notify('班級連結無法辨識，請重新開啟老師的連結')}
 }
-function persist(){stateRevision+=1;S.updatedAt=new Date().toISOString();localStorage.setItem(localKey,JSON.stringify(S));if(cloudUser&&cloudReady){pendingSync=true;syncStatus='pending';updateSyncTag();queueProgressSync();}}
+function attendance(...states){
+ return [...new Set(states.flatMap(s=>Array.isArray(s?.logins)?s.logins:[]).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)))].sort()
+}
+function welcome(){
+ if(!student)return;
+ const name=classNames[student.seat]||student.seat+' 號';
+ const index=Math.max(0,attendance(S).length-1)%notes.length;
+ const box=pkEl('welcome');
+ if(box)box.innerHTML='<b>'+esc(name)+'，歡迎回來！</b><span>'+esc(notes[index])+'</span>';
+}
+
+const seats=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,26,27,28,29,30,31,32,33,35,36,37,38,39,40,41];
+function readCloud(raw){
+ const state=JSON.parse(raw,(key,v)=>{
+  if(['__proto__','constructor','prototype'].includes(key)||/[<>]/.test(key)||typeof v==='string'&&/[<>]/.test(v))throw Error();
+  return v;
+ });
+ if(!GOALS.includes(state?.settings?.goal)||!state.progress||!state.days)throw Error();
+ return normalizeState(state);
+}
+function seatForm(){
+ return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><small id="msg" role="status">${classId?'班級練習 · 請輸入自己的座號':'請用老師的班級連結開啟，才能顯示名字。'}</small></form>`
+}
+let student=null, backend, busy=false;
+const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
+const hash=async s=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
+async function connect(){
+ if(!navigator.onLine)throw Error('offline');
+ if(!backend)backend=(async()=>{
+  const app=await import("./firebase.js"),auth=app,db=app;
+  const projectId='english-learning-c582f';
+  const a=app.getApps()[0]||app.initializeApp({projectId,apiKey:'AIzaSyAUJhFXvhAmewYvdFIhzFLsbCsjdENJZ4Q',appId:'1:380181316976:web:4b2361e1a11baa28e37bb5',databaseURL:'https://english-learning-c582f-default-rtdb.asia-southeast1.firebasedatabase.app'});
+  if(a.options.projectId!==projectId)throw Error();
+  const au=auth.getAuth(a);
+  await auth.setPersistence(au,auth.browserSessionPersistence);
+  await au.authStateReady();
+  const user=au.currentUser||(await auth.signInAnonymously(au)).user;
+  const database=db.getDatabase(a);
+  const ref=path=>db.ref(database,path);
+  const f={...db,ref,uid:user.uid,offset:0};
+  db.onValue(ref('.info/serverTimeOffset'),s=>f.offset=s.val()||0);
+  return f;
+ })().catch(e=>{backend=null;throw e});
+ return backend;
+}
+function recordMiss(id){
+ S.misses??={};S.misses[id]=(S.misses[id]||0)+1;
+}
+function misses(state){
+ const map={...state.misses};
+ for(const d of [...Object.values(state.days||{}),...Object.values(state.practiceSessions||{}),state.extraSession])
+  for(const [id,n] of Object.entries(d?.fails||{}))if(n&&WORDS_BY_ID.has(id))map[id]=Math.max(map[id]||0,n);
+ return map;
+}
+function updateSyncTag(){
+ const tag=document.getElementById('connect-tag');
+ const label=student?student.seat+' 號 · '+({synced:'已同步',pending:'同步中',error:'待同步'}[syncStatus]||'待同步'):'本機記錄';
+ tag.textContent=label;
+ const note=document.getElementById('sync-indicator');if(note)note.textContent=label;
+}
+function persist(){
+ if(student)S.settings={goal:S.settings.goal,voiceRate:S.settings.voiceRate};
+ stateRevision++;S.updatedAt=new Date().toISOString();
+ try{localStorage.setItem(localKey,JSON.stringify(S))}catch{notify('裝置空間不足，請匯出備份')}
+ if(student){syncStatus='pending';updateSyncTag();clearTimeout(syncTimer);syncTimer=setTimeout(sync,300)}
+}
+async function sync(refresh=false){
+ const who=student;if(!who)return false;
+ const revision=stateRevision,cache=localKey,copy=JSON.parse(JSON.stringify(S));
+ const op=async()=>{
+  if(student!==who)return false;
+  try{
+   const f=await connect();
+   const result=await f.runTransaction(f.ref('study/'+who.key),raw=>{
+    return JSON.stringify(raw?mergeStates(copy,readCloud(raw)):copy)
+   },{applyLocally:false});
+   if(!result.committed||who!==student)return false;
+   const saved=normalizeState(JSON.parse(result.snapshot.val()));
+   if(revision===stateRevision){
+    if((saved.epoch||0)!==(S.epoch||0)){S=saved;showView('home');notify('此座號已在其他裝置重設')}
+    else if(refresh||!['quiz','extra-quiz'].includes(view))S=saved;
+    localStorage.setItem(cache,JSON.stringify(saved));syncStatus='synced';updateSyncTag();welcome();
+   }
+   return revision===stateRevision;
+  }catch{if(who===student){syncStatus='error';updateSyncTag()}return false}
+ };
+ syncChain=syncChain.then(op,op);return syncChain;
+}
+function accountBox(){
+ if(!student)return seatForm();
+ return `<h2 id="sync-indicator"></h2><p>易錯字 ${Object.keys(misses(S)).length} 個。換裝置前請先確認已同步。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div><div class="divider"></div><p>重新開始會清空這個座號的任務、專項練習和易錯字。此裝置可復原最近一次重設。</p><div class="actions"><button class="button outline" id="reset">重新開始</button>${localStorage.getItem(localKey+':undo')?'<button class="button secondary" id="undo">復原上次進度</button>':''}</div>`;
+}
+function accountEvents(){
+ updateSyncTag();
+ if(student){
+  const reset=undo=>{
+   if(!confirm('確定要'+(undo?'復原':'重新開始')+' '+student.seat+' 號的全部練習？其他裝置也會同步。'))return;
+   const prev=undo?loadLocal(localKey+':undo'):emptyState();
+   try{localStorage.setItem(localKey+':undo',JSON.stringify(S))}catch{return notify('備份空間不足，已取消重設')}
+   prev.logins=attendance(S,prev);prev.epoch=Math.max(Date.now(),(S.epoch||0)+1);
+   S=prev;persist();renderAccount();notify(undo?'進度已復原':'已重新開始')
+  };
+  pkEl('reset').onclick=()=>reset(false);
+  if(pkEl('undo'))pkEl('undo').onclick=()=>reset(true);
+  ROOT.querySelector('#sync').onclick=async()=>{if(await sync(true)&&view==='account')renderAccount();else notify('尚未同步，請確認網路')};
+  ROOT.querySelector('#exit').onclick=async()=>{
+   if(syncStatus!=='synced'&&!await sync()&&!confirm('尚未同步，紀錄保留在此裝置。仍要登出嗎？'))return;
+   clearTimeout(syncTimer);student=null;localKey='vocab-daily-v3:guest';S=loadLocal(localKey);showView('account')
+  };return
+ }
+ ROOT.querySelector('#bind').onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  const form=e.target,input=form.querySelector('#seat').value.trim(),seat=Number(input),msg=form.querySelector('#msg'),btn=form.querySelector('button');
+  if(!/^[0-9]{1,2}$/.test(input)||!seats.includes(seat)){msg.textContent='班上沒有這個座號，請再確認。';return}
+  busy=true;btn.disabled=true;msg.textContent='正在同步…';
+  try{
+   if(!classId){msg.textContent='請先開啟老師的班級連結。';return}
+   const key=await hash('english-learning-c582f:class29:'+classId+':'+seat);
+   const name='eng5:seat:'+classId+':'+seat;
+   let next=loadLocal(name),online=false;
+   try{
+    const raw=await Promise.race([connect().then(f=>f.get(f.ref('study/'+key))).then(s=>s.val()),new Promise((_,no)=>setTimeout(no,6000))]);
+    if(raw)next=mergeStates(next,readCloud(raw));online=true;
+   }catch{online=false}
+   if(!form.isConnected)return;
+   if(!next.epoch&&!localStorage.getItem(name)&&(Object.keys(S.days).length||Object.keys(S.progress).length||Object.keys(S.practiceSessions||{}).length||Object.keys(S.misses||{}).length)&&confirm('這台裝置的本機練習都是你的嗎？確定才合併，取消仍可登入。'))next=mergeStates(next,S);
+
+   student={seat,key};localKey=name;S=next;S.logins=attendance(S,{logins:[today()]});S.misses=misses(S);persist();showView('home');notify(online?'已登入 '+seat+' 號':'暫用本機進度，連線後同步');
+  }catch{msg.textContent='無法連上雲端，請確認網路後重試。本機紀錄仍在。'}
+  finally{busy=false;btn.disabled=false}
+ };
+}
+window.addEventListener('online',()=>{if(student)sync()});
+document.addEventListener('visibilitychange',()=>{if(student&&syncStatus!=='synced')sync()});
 // 將相同帳號在不同裝置的字詞紀錄與已完成日期保留；同一日期同字詞取較新的作答紀錄。
 function latestStamp(obj){return obj?.entryUpdatedAt||obj?.lastAttempt||obj?.lastSuccess||'';}
-function mergeStates(a,b){if(!a||!a.settings||!a.progress||!a.days)return {...emptyState(),...b};if(!b||!b.settings||!b.progress||!b.days)return {...emptyState(),...a};
+function mergeStates(a,b){if(a&&b&&(a.epoch||0)!==(b.epoch||0))return {...((a.epoch||0)>(b.epoch||0)?a:b),logins:attendance(a,b)};if(!a||!a.settings||!a.progress||!a.days)return normalizeState(b||{});if(!b||!b.settings||!b.progress||!b.days)return normalizeState(a||{});
+ a=normalizeState(a);b=normalizeState(b);
  const newer=(a.updatedAt||'')>=(b.updatedAt||'')?a:b,other=newer===a?b:a;
- const merged={...emptyState(),...newer,settings:{...emptyState().settings,...newer.settings},progress:{},days:{}};
+ const merged={...emptyState(),...newer,settings:{...emptyState().settings,...newer.settings},progress:{},days:{},practiceSessions:{}};
  for(const id of new Set([...Object.keys(a.progress),...Object.keys(b.progress)])){
   const x=a.progress[id],y=b.progress[id];if(!WORDS_BY_ID.has(id))continue;
   if(!x||!y)merged.progress[id]=x||y;
@@ -88,30 +302,145 @@ function mergeStates(a,b){if(!a||!a.settings||!a.progress||!a.days)return {...em
   const best=(x.finished!==y.finished)?(x.finished?x:y):((x.passed?.length||0)>=(y.passed?.length||0)?x:y);
   merged.days[date]=best;
  }
- const exA=a.extraSession,exB=b.extraSession;
+ const exA=a.extraSession?.kind==='practice'?null:a.extraSession,exB=b.extraSession?.kind==='practice'?null:b.extraSession;
  merged.extraSession=(!exA||!exB)?(exA||exB||null):(exA.startedAt>=exB.startedAt?exA:exB);
- merged.updatedAt=newer.updatedAt||other.updatedAt||null;return merged;
+ const pa={...(a.practiceSessions||{})},pb={...(b.practiceSessions||{})};
+ for(const state of [a,b])if(state.extraSession?.kind==='practice'&&PRACTICE_MODES.includes(state.extraSession.mode)){
+  const entry=state.extraSession,slot=state===a?pa:pb;
+  if(!slot[entry.mode]||(entry.startedAt||'')>(slot[entry.mode].startedAt||''))slot[entry.mode]=entry;
+ }
+ for(const mode of PRACTICE_MODES){const x=pa[mode],y=pb[mode];
+  if(x||y){if(!x||!y)merged.practiceSessions[mode]=x||y;
+   else if((x.startedAt||'')!==(y.startedAt||''))merged.practiceSessions[mode]=(x.startedAt||'')>(y.startedAt||'')?x:y;
+   else if(x.finished!==y.finished)merged.practiceSessions[mode]=x.finished?x:y;
+   else merged.practiceSessions[mode]=(x.passed?.length||0)>=(y.passed?.length||0)?x:y;
+  }
+ }
+ merged.logins=attendance(a,b);merged.misses=misses(a);for(const [id,n] of Object.entries(misses(b)))merged.misses[id]=Math.max(n,merged.misses[id]||0);merged.updatedAt=newer.updatedAt||other.updatedAt||null;return merged;
 }
-function queueProgressSync(){if(!cloudUser||!cloudReady||!supabase)return;
- clearTimeout(syncTimer);syncTimer=setTimeout(()=>{syncTimer=null;flushCloudBackup();},900);
+let game;
+const pkEl=id=>ROOT.querySelector('#'+id);
+function leaveGame(){
+ const g=game;if(!g)return;game=null;
+ clearInterval(g.tick);clearTimeout(g.next);clearTimeout(g.expiry);g.unsub?.();g.network?.();
+ g.clean?.();
 }
-function flushCloudBackup(){if(!cloudUser||!cloudReady||!supabase)return Promise.resolve(false);
- const userId=cloudUser.id;
- syncChain=syncChain.then(async()=>{
-  if(!cloudUser||cloudUser.id!==userId||!cloudReady)return false;
-  if(!pendingSync)return true;
-  try{const response=await supabase.from('student_progress').select('payload').eq('user_id',userId).maybeSingle();
-   if(response.error)throw response.error;
-   const beginRevision=stateRevision;const merged=mergeStates(S,response.data?.payload);merged.updatedAt=new Date().toISOString();
-   const {error}=await supabase.from('student_progress').upsert({user_id:userId,payload:merged,updated_at:merged.updatedAt},{onConflict:'user_id'});
-   if(error)throw error;
-   if(cloudUser?.id!==userId)return false;
-   S=mergeStates(S,merged);localStorage.setItem(localKey,JSON.stringify(S));
-   pendingSync=stateRevision!==beginRevision;syncStatus=pendingSync?'pending':'synced';updateSyncTag();if(pendingSync)queueProgressSync();return true;
-  }catch(e){console.warn('Cloud backup failed',e);pendingSync=true;syncStatus='error';updateSyncTag();return false;}
- });return syncChain;
+function lobby(){
+ leaveGame();const n=Object.keys(misses(S)).length;
+ ROOT.innerHTML=`<section class="panel duel"><small>90 秒　／　100 HP</small><h1>單字 PK</h1><p>選對扣對手 10 點，連答加重攻擊。答錯中斷連擊，收進易錯字。</p>
+ <label>本機出題範圍<select id="pool"><option value="all">會考 2000 單字</option><option value="mine" ${n?'':'disabled'}>個人易錯字（${n}）</option></select></label>
+ <div class="actions"><button class="button" id="create">開好友房</button><button class="button secondary" id="random">隨機配對</button><button class="button outline" id="bot">電腦陪練</button></div>
+ <form id="join" class="actions"><input id="room" placeholder="6 位房號" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button class="button">加入房間</button></form>
+ <p>各自選題，時間到比剩餘 HP。對戰不計入每日進度。</p></section>`;
+ for(const kind of ['create','random','bot'])pkEl(kind).onclick=()=>begin(kind);
+ pkEl('join').onsubmit=e=>{e.preventDefault();begin('join',pkEl('room').value)};
 }
-async function syncProfile(){if(!cloudUser||!supabase)return;const {error}=await supabase.from('profiles').upsert({user_id:cloudUser.id,nickname:S.settings.nickname.slice(0,40)},{onConflict:'user_id'});if(error)console.warn('Profile sync failed',error.message);}
+function result(title,g){
+ if(game!==g)return;
+ leaveGame();
+ ROOT.innerHTML=`<section class="panel duel"><h2>${title}</h2><p>答對 ${g.hits} 題　最高連擊 ${g.best}</p>${g.wrong.map(w=>'<p><b>'+esc(w.word)+'</b>　'+esc(w.chinese)+'</p>').join('')}<button class="button" id="again">回對戰大廳</button></section>`;
+ pkEl('again').onclick=lobby;
+}
+async function begin(kind,code){
+ const pool=pkEl('pool').value==='mine'?Object.keys(misses(S)).map(id=>WORDS_BY_ID.get(id)).filter(Boolean):WORDS;
+ if(!pool.length)return notify('目前沒有易錯字');
+ const g=game={pool,deck:[],hits:0,best:0,combo:0,dealt:0,taken:0,wrong:[],bot:kind==='bot'};
+ if(g.bot)return fight(g,Date.now());
+ ROOT.innerHTML='<section class="panel duel"><p id="waiting">正在連線…</p><button class="button outline" id="cancel">取消</button></section>';
+ pkEl('cancel').onclick=lobby;
+ g.expiry=setTimeout(()=>result('等候逾時，請重新配對',g),120000);
+ try{
+  const f=g.f=await connect();if(game!==g)return;
+  const now=()=>Date.now()+f.offset;
+  const queue=f.ref('queue/'+f.uid);
+  if(kind==='random'){
+   const list=(await f.get(f.ref('queue'))).val()||{};
+   code=shuffle(Object.entries(list).filter(([uid,q])=>uid!==f.uid&&now()-q.time<110000))[0]?.[1].code;
+  }
+  if(game!==g)return;
+  const host=!code;
+  code=code||String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+  const path='rooms/'+code,room=f.ref(path);
+  g.out=f.ref(path+'/'+(host?'a':'b'));
+  if(host){
+   await f.set(room,{host:f.uid,time:f.serverTimestamp()});
+   if(game!==g){await f.remove(room);return}
+   g.clean=()=>f.remove(room).catch(()=>{});
+   pkEl('waiting').textContent=kind==='random'?'等待同學配對…':'請同學輸入房號 '+code;
+   if(kind==='random'){
+    await f.onDisconnect(queue).remove();
+    if(game!==g)return;
+    await f.set(queue,{code,time:f.serverTimestamp()});
+    if(game!==g){f.remove(queue);return}
+    g.clean=()=>{f.remove(queue).catch(()=>{});f.remove(room).catch(()=>{})};
+   }
+  }else{
+   await f.set(f.ref(path+'/peer'),{id:f.uid,start:f.serverTimestamp()});
+   if(game!==g)return;
+  }
+  g.unsub=f.onValue(room,s=>{
+   if(game!==g)return;
+   const r=s.val();if(!r)return result('房間已關閉',g);
+   if(!r.peer)return;
+   if(!g.started){
+    if(host&&kind==='random')f.remove(queue).catch(()=>{});
+    g.clean=()=>{if(host)setTimeout(()=>f.remove(room).catch(()=>{}),15000)};
+    fight(g,r.peer.start+3000);
+   }
+   g.taken=(host?r.b:r.a)||0;
+   tick(g);
+  },()=>result('房間已關閉或無權加入',g));
+  g.network=f.onValue(f.ref('.info/connected'),s=>{g.disconnected=!s.val();if(g.started)tick(g)});
+ }catch{result('連線失敗，請確認網路、房號或空位',g)}
+}
+function fight(g,start){
+ clearTimeout(g.expiry);g.started=start;g.botNext=start+3300;
+ ROOT.innerHTML=`<section class="panel duel"><div class="pkline"><b id="me"></b><strong id="clock"></strong><b id="them"></b></div><div class="pkline"><progress id="hp1" max="100"></progress><progress id="hp2" max="100"></progress></div><p id="combo"></p><div id="quiz"></div><button class="button outline" id="quit">退出</button></section>`;
+ pkEl('quit').onclick=()=>{if(confirm('要退出這場對戰嗎？')){if(g.f)g.f.set(g.out,-1).catch(()=>{});lobby()}};
+ g.tick=setInterval(()=>tick(g),150);tick(g);
+}
+function tick(g){
+ if(game!==g)return;
+ const t=Date.now()+(g.f?.offset||0),elapsed=t-g.started;
+ if(g.taken===-1)return result('對手已退出',g);
+ if(g.bot&&t>=g.botNext){g.botNext=t+3300;if(Math.random()<.73)g.taken+=10}
+ const mine=100-g.taken,other=100-g.dealt;
+ pkEl('me').textContent='你 '+mine+' HP';pkEl('them').textContent=(g.bot?'電腦 ':'對手 ')+other+' HP';
+ pkEl('hp1').value=mine;pkEl('hp2').value=other;
+ pkEl('clock').textContent=elapsed<0?'準備 '+Math.ceil(-elapsed/1000):Math.max(0,Math.ceil(90-elapsed/1000))+' 秒';
+ pkEl('combo').textContent=g.disconnected?'連線中斷，等待重連…':'連擊 × '+g.combo;
+ if(elapsed>=90000||mine<=0||other<=0){
+  if(g.sending&&elapsed<95000)return;
+  return result(g.disconnected||g.sending?'連線中斷，未判定勝負':mine===other?'平手':mine>other?'你贏了！':'再挑戰一次',g)
+ }
+ if(elapsed<0||g.disconnected||g.locked)return;
+ g.locked=true;
+ if(!g.deck.length)g.deck=shuffle([...g.pool]);
+ const w=g.deck.pop(),choices=shuffle([w,...distractors(w,'e2c')]);
+ pkEl('quiz').innerHTML='<h1>'+esc(w.word)+'</h1><div class="pkopts">'+choices.map(x=>'<button class="button outline">'+esc(x.chinese)+'</button>').join('')+'</div><p id="feedback">選出中文意思</p>';
+ const buttons=[...pkEl('quiz').querySelectorAll('button')];
+ buttons.forEach((b,i)=>b.onclick=async()=>{
+  if(game!==g||g.disconnected||Date.now()+(g.f?.offset||0)>=g.started+90000)return;
+  buttons.forEach(x=>x.disabled=true);buttons[choices.indexOf(w)].classList.add('good');
+  const right=choices[i]===w;
+  if(right){
+   g.hits++;g.best=Math.max(g.best,++g.combo);
+   const hit=Math.min(100-g.dealt,10+Math.min(5,g.combo-1));
+   pkEl('feedback').textContent='答對！對手 −'+hit+' HP';
+   if(g.f){
+    g.sending=true;
+    try{await g.f.set(g.out,g.dealt+hit)}catch{return result('傳送失敗，未判定勝負',g)}
+    g.sending=false;
+   }
+   g.dealt+=hit;
+  }else{
+   b.classList.add('bad');g.combo=0;g.wrong.push(w);recordMiss(w.id);persist();
+   pkEl('feedback').textContent=w.word+' · '+w.chinese;
+  }
+  if(game!==g)return;tick(g);
+  g.next=setTimeout(()=>g.locked=false,right?500:1350);
+ });
+}
 function sessionToday(){return S.days[today()]||null;}
 function profile(word){return S.progress[word.id]||null;}
 function everLearned(w){const p=profile(w);return !!(p&&(p.lastSuccess||p.successDays>0));}
@@ -137,6 +466,7 @@ function renderHome(){
  const left=Math.max(0,diffDays(today(),EXAM));
  ROOT.innerHTML=`<section class="hero home-task-merged"><div class="task-hero-head"><div><div class="eyebrow">會考單字 · 每天一點</div><h1>☀️ 今日任務</h1><p>${goalLabel(day)} · ${g} 個</p></div><div class="hero-date"><small>距離會考</small><b>${left} 天</b><small>5 / 15–16</small></div><div class="home-quickstat quickstat-learned"><span>首次答對</span><strong>${WORDS.length-unseenCount()}</strong><small>／${WORDS.length}</small></div><div class="home-quickstat quickstat-mastered"><span>已精熟</span><strong>${matureCount()}</strong><small>跨日記住</small></div></div><div class="task-progress"><div class="task-status"><span>${finish?'✓ 已完成':day?'進行中':'今天一起開始'}</span><strong>${passed} / ${g}</strong></div>${progressBar(passed,g)}</div><button id="start-study" class="button wide big-action">${finish?'查看完成紀錄':day?'繼續今日練習 →':'開始今日練習 →'}</button>${finish?`<div class="extra-actions"><button id="extra-review-home" class="extra-btn review">🔁 再練一次</button><button id="extra-preview-home" class="extra-btn preview" ${unseenCount()===0?'disabled':''}>🚀 繼續學新字</button></div>`:''}${extra?`<button id="extra-resume-home" class="button outline wide resume-extra" style="margin-top:10px">接著練 ${goalLabel(extra)} · ${extra.passed.length}/${extra.goal}</button>`:''}</section>`+
  `<section class="panel learning-goals"><div class="section-head"><div><h2>📆 每日學習量</h2><p>選一個適合自己的節奏</p></div></div>${goalButtons()}<div class="goal-forecast"><span>🏁 首輪預估</span><strong>${formatDay(projection.date)}</strong><small>剩下 ${projection.remaining} 個未首次答對${S.settings.goal===15?` · 每天約 ${m.dailyNew} 個新字`:''}</small></div></section>`;
+ if(!student){ROOT.insertAdjacentHTML('afterbegin',seatForm());accountEvents()}else{ROOT.insertAdjacentHTML('afterbegin','<section id="welcome"></section>');welcome()}
  ROOT.querySelector('#start-study').addEventListener('click',()=>finish?showFinished(day):startStudy());
  ROOT.querySelectorAll('[data-goal]').forEach(b=>b.addEventListener('click',()=>setGoal(+b.dataset.goal)));
  if(finish){ROOT.querySelector('#extra-review-home').onclick=()=>startExtra('review');ROOT.querySelector('#extra-preview-home').onclick=()=>startExtra('preview');}
@@ -173,7 +503,7 @@ function extraQuota(kind){if(kind==='review')return sessionToday()?.plan?.length
  if(S.settings.goal===15){const daysLeft=Math.max(1,diffDays(today(),FINAL_STUDY));return Math.min(unseenCount(),Math.max(1,Math.ceil(unseenCount()/daysLeft)));}
  return Math.min(unseenCount(),S.settings.goal);
 }
-function startExtra(kind){const todayDay=sessionToday();if(!todayDay?.finished){notify('先完成今天的任務，再自由加練。');return;}
+function startExtra(kind){currentPracticeMode=null;const todayDay=sessionToday();if(!todayDay?.finished){notify('先完成今天的任務，再自由加練。');return;}
  let plan=[];if(kind==='review'){plan=shuffle([...(todayDay.plan||todayDay.passed||[])]);}else if(kind==='preview'){
   const quota=extraQuota(kind);plan=chooseUnseen(quota,new Set());
  }else return;
@@ -181,24 +511,27 @@ function startExtra(kind){const todayDay=sessionToday();if(!todayDay?.finished){
  S.extraSession={kind,day:today(),goal:plan.length,plan:[...plan],queue:[...plan],passed:[],fails:{},startedAt:new Date().toISOString(),finished:false,finishedAt:null};persist();renderQuiz(true);
 }
 const PRACTICE_MODES=['c2e','cloze'];
-function startPractice(mode){
+function activeExtraSession(){return currentPracticeMode?S.practiceSessions?.[currentPracticeMode]||null:S.extraSession;}
+function startPractice(mode){leaveGame();
  if(!PRACTICE_MODES.includes(mode))return;
- const previous=S.extraSession;
- if(previous?.day===today()&&!previous.finished&&previous.kind==='practice'&&previous.mode===mode){renderQuiz(true);return;}
- if(previous?.day===today()&&!previous.finished&&!confirm('目前還有一輪加練未完成，改練其他題型嗎？已答對的單字仍會保存。'))return;
- // 先從熟悉的詞中挑選，初學者也能直接練；與每日簽到完全分開。
+ if(!S.practiceSessions)S.practiceSessions={};
+ currentPracticeMode=mode;
+ const previous=S.practiceSessions[mode];
+ // 每種題型各自保存，未完成直接接續；不出現切換確認視窗。
+ if(previous&&!previous.finished&&previous.queue?.length){renderQuiz(true);return;}
+ // 考前專項練習與 2000 字進度隔離：可抽出已學和未學字，但不計入正式紀錄。
  const learned=shuffle(WORDS.filter(w=>everLearned(w)));
  const unseen=chooseUnseen(Math.max(0,10-learned.length),new Set(learned.slice(0,10).map(w=>w.id)));
  const plan=[...learned.slice(0,10).map(w=>w.id),...unseen].slice(0,10);
  if(!plan.length){notify('目前沒有可練習的單字。');return;}
- S.extraSession={kind:'practice',mode,day:today(),goal:plan.length,plan:[...plan],queue:[...plan],passed:[],fails:{},startedAt:new Date().toISOString(),finished:false,finishedAt:null};
+ S.practiceSessions[mode]={kind:'practice',mode,day:today(),goal:plan.length,plan:[...plan],queue:[...plan],passed:[],fails:{},startedAt:new Date().toISOString(),finished:false,finishedAt:null};
  persist();renderQuiz(true);
 }
 function finishExtra(d){if(!d.finished){d.finished=true;d.finishedAt=new Date().toISOString();persist();}}
 function showExtraFinished(d){
  showView('extra-finished');if(d.kind==='practice')document.querySelectorAll('.nav-btn[data-practice]').forEach(b=>b.classList.toggle('active',b.dataset.practice===d.mode));
  const practice=d.kind==='practice',review=d.kind==='review';
- ROOT.innerHTML=`<section class="panel center success-panel"><div class="success-icon">${practice?'🎯':review?'🔁':'🚀'}</div><h1>${practice?'這輪練完了！':review?'複習完成！':'新字學完這一輪！'}</h1><p>這一輪練習了 <b>${d.passed.length}</b> 個詞目。</p><span class="pill good">${sessionToday()?.finished?'今日任務已完成':'加練不影響每日任務'}</span><div class="actions" style="justify-content:center"><button id="extra-again" class="button">${practice?'同題型再練一輪':review?'再練一次':'繼續學新字'}</button><button class="button secondary" data-view="home">回首頁</button></div></section>`;
+ ROOT.innerHTML=`<section class="panel center success-panel"><div class="success-icon">${practice?'🎯':review?'🔁':'🚀'}</div><h1>${practice?'這輪練完了！':review?'複習完成！':'新字學完這一輪！'}</h1><p>這一輪練習了 <b>${d.passed.length}</b> 個詞目。</p>${practice?'<p class="practice-note">考前加強練習，不影響 2,000 字學習進度。</p>':`<span class="pill good">${sessionToday()?.finished?'今日任務已完成':'加練不影響每日任務'}</span>`}<div class="actions" style="justify-content:center"><button id="extra-again" class="button">${practice?'同題型再練一輪':review?'再練一次':'繼續學新字'}</button><button class="button secondary" data-view="home">回首頁</button></div></section>`;
  ROOT.querySelector('#extra-again').onclick=()=>practice?startPractice(d.mode):startExtra(d.kind);
  ROOT.querySelector('[data-view="home"]').onclick=()=>showView('home');
 }
@@ -217,8 +550,8 @@ function distractors(w,mode){const base=WORDS.filter(a=>a.id!==w.id && a.level==
  // 相同詞性優先，減少「完全不同類型」的選項；仍排除與目標中文直譯重複者
  const pos=x=>(x.speech||'').split(/[./]/)[0];const mainPos=pos(w);const same=shuffle(base.filter(x=>mainPos&&pos(x)===mainPos));const rest=shuffle(base.filter(x=>!same.includes(x)));const selected=[];const meanings=new Set([cnMain(w)]);
  for(const x of [...same,...rest]){if(mode==='e2c'&&meanings.has(cnMain(x)))continue;if(selected.length>=3)break;selected.push(x);meanings.add(cnMain(x));}return selected;}
-function renderQuiz(isExtra=false){view=isExtra?'extra-quiz':'quiz';clearTimeout(advanceTimer);advanceTimer=null;document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',isExtra&&S.extraSession?.kind==='practice'?b.dataset.practice===S.extraSession.mode:b.dataset.view==='home'));
- const d=isExtra?S.extraSession:sessionToday();if(!d)return showView('home');if(d.queue.length===0){if(isExtra){finishExtra(d);showExtraFinished(d);}else{finishDay(d);showFinished(d);}return;}
+function renderQuiz(isExtra=false){view=isExtra?'extra-quiz':'quiz';clearTimeout(advanceTimer);advanceTimer=null;document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',isExtra&&activeExtraSession()?.kind==='practice'?b.dataset.practice===activeExtraSession().mode:b.dataset.view==='home'));
+ const d=isExtra?activeExtraSession():sessionToday();if(!d)return showView('home');if(d.queue.length===0){if(isExtra){finishExtra(d);showExtraFinished(d);}else{finishDay(d);showFinished(d);}return;}
  const id=d.queue[0],w=WORDS_BY_ID.get(id);if(!w){d.queue.shift();persist();return renderQuiz(isExtra);}
  activeWordId=id;activeMode=questionMode(w,d);answered=false;const mode=activeMode;
  const choices=shuffle([w,...distractors(w,mode)]);let question='',prompt='';
@@ -227,7 +560,7 @@ function renderQuiz(isExtra=false){view=isExtra?'extra-quiz':'quiz';clearTimeout
  else if(mode==='spell'){prompt='試著拼出英文';question=w.chinese;}
  else{prompt='用例句找出正確的字';question=w.chinese;}
  const example=sentenceFor(w,mode!=='e2c');
- ROOT.innerHTML=`<div class="quiz-top"><button id="quiz-back" class="button outline">← 返回</button><span class="wordmark">${goalLabel(d)} · ${d.passed.length}/${d.goal}</span></div><section class="quiz-card"><div class="quiz-inline"><b>${d.passed.length} / ${d.goal}</b>${progressBarOnly(d.passed.length,d.goal)}</div><div class="divider"></div><div class="quiz-prompt">${esc(prompt)}</div><div class="quiz-word">${esc(question)}</div><div class="context-example"><div class="example-row"><span class="example-mark">📖 情境例句</span><div class="sound-actions"><button id="sound-btn" type="button" class="listen-btn" ${mode!=='e2c'?'hidden':''} aria-label="朗讀單字">🔊 聽單字</button><button id="sound-sentence" type="button" class="listen-btn" aria-label="朗讀情境例句">🔊 聽例句</button></div></div><p>${esc(example)}</p></div>${mode==='spell'?'<form id="spell-form" class="spell-form"><input id="spell-input" type="text" aria-label="輸入英文拼寫" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="輸入英文" required maxlength="50"><button class="button" type="submit">確認</button></form>':`<div id="options" class="options">${choices.map(option=>`<button class="option" data-opt="${esc(option.id)}">${esc(mode==='e2c'?option.chinese:option.word)}</button>`).join('')}</div>`}<div id="answer-box" hidden></div><div class="quiz-bottom"><button id="quiz-next" class="button" hidden>下一題 →</button></div></section>`;
+ ROOT.innerHTML=`<div class="quiz-top"><button id="quiz-back" class="button outline">← 返回</button><span class="wordmark">${goalLabel(d)} · ${d.passed.length}/${d.goal}</span></div>${d.kind==='practice'?'<p class="practice-note">考前加強練習，不影響 2,000 字學習進度。</p>':''}<section class="quiz-card"><div class="quiz-inline"><b>${d.passed.length} / ${d.goal}</b>${progressBarOnly(d.passed.length,d.goal)}</div><div class="divider"></div><div class="quiz-prompt">${esc(prompt)}</div><div class="quiz-word">${esc(question)}</div><div class="context-example"><div class="example-row"><span class="example-mark">📖 情境例句</span><div class="sound-actions"><button id="sound-btn" type="button" class="listen-btn" ${mode!=='e2c'?'hidden':''} aria-label="朗讀單字">🔊 聽單字</button><button id="sound-sentence" type="button" class="listen-btn" aria-label="朗讀情境例句">🔊 聽例句</button></div></div><p>${esc(example)}</p></div>${mode==='spell'?'<form id="spell-form" class="spell-form"><input id="spell-input" type="text" aria-label="輸入英文拼寫" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="輸入英文" required maxlength="50"><button class="button" type="submit">確認</button></form>':`<div id="options" class="options">${choices.map(option=>`<button class="option" data-opt="${esc(option.id)}">${esc(mode==='e2c'?option.chinese:option.word)}</button>`).join('')}</div>`}<div id="answer-box" hidden></div><div class="quiz-bottom"><button id="quiz-next" class="button" hidden>下一題 →</button></div></section>`;
  ROOT.querySelector('#quiz-back').onclick=()=>showView('home');ROOT.querySelector('#sound-btn').onclick=()=>speak(w.word);ROOT.querySelector('#sound-sentence').onclick=()=>speak(sentenceFor(w,mode!=='e2c'&&!answered).replace(/_{3,}/g,' ... '));
  ROOT.querySelectorAll('[data-opt]').forEach(b=>b.addEventListener('click',()=>answer(b.dataset.opt)));
  if(mode==='spell'){ROOT.querySelector('#spell-form').onsubmit=e=>{e.preventDefault();answer(ROOT.querySelector('#spell-input').value);};ROOT.querySelector('#spell-input').focus();}
@@ -248,14 +581,14 @@ function updateLearning(word,correct,failedBefore){const old=S.progress[word.id]
   if(old.lastSuccess!==today())successDays+=1;
  }
  S.progress[word.id]={...old,stage:nextStage,nextDue:addDays(today(),days),successDays,lastSuccess:correct?today():old.lastSuccess,lastAttempt:today(),entryUpdatedAt:new Date().toISOString()};}
-function answer(chosenId){const isExtra=view==='extra-quiz',d=isExtra?S.extraSession:sessionToday();if(!d||answered)return;const w=WORDS_BY_ID.get(activeWordId);if(!w)return;
+function answer(chosenId){const isExtra=view==='extra-quiz',d=isExtra?activeExtraSession():sessionToday();if(!d||answered)return;const w=WORDS_BY_ID.get(activeWordId);if(!w)return;
  const normalize=s=>String(s||'').trim().toLocaleLowerCase().replace(/\s+/g,' ');
  const right=activeMode==='spell'?[w.word,...w.aliases].some(alias=>normalize(alias)===normalize(chosenId)):chosenId===w.id;
- answered=true;lastCorrect=right;
+ answered=true;lastCorrect=right;if(!right)recordMiss(w.id);
  ROOT.querySelectorAll('[data-opt]').forEach(b=>{b.disabled=true;if(b.dataset.opt===w.id)b.classList.add('correct');if(b.dataset.opt===chosenId&&!right)b.classList.add('wrong');});
  if(activeMode==='spell'){const input=ROOT.querySelector('#spell-input');input.disabled=true;ROOT.querySelector('#spell-form button').disabled=true;input.classList.add(right?'correct-input':'wrong-input');}
- if(right){const hadMistake=!!d.fails[w.id];updateLearning(w,true,hadMistake);d.passed.push(w.id);d.queue.shift();}
- else{updateLearning(w,false,false);d.fails[w.id]=(d.fails[w.id]||0)+1;d.queue.shift();d.queue.splice(Math.min(2,d.queue.length),0,w.id);}
+ if(right){const hadMistake=!!d.fails[w.id];if(d.kind!=='practice')updateLearning(w,true,hadMistake);d.passed.push(w.id);d.queue.shift();}
+ else{if(d.kind!=='practice')updateLearning(w,false,false);d.fails[w.id]=(d.fails[w.id]||0)+1;d.queue.shift();d.queue.splice(Math.min(2,d.queue.length),0,w.id);}
  persist();
  const panel=ROOT.querySelector('#answer-box');panel.hidden=false;panel.className='answer-panel';
  if(right){panel.innerHTML='<b>✓ 答對了！</b>';}else{
@@ -265,10 +598,10 @@ function answer(chosenId){const isExtra=view==='extra-quiz',d=isExtra?S.extraSes
  ROOT.querySelector('.quiz-inline b').textContent=`${d.passed.length} / ${d.goal}`;
  ROOT.querySelector('.quiz-inline .progress-track>div').style.width=`${d.passed.length/d.goal*100}%`;
  if(d.queue.length===0){if(isExtra)finishExtra(d);else finishDay(d);}
- if(right){advanceTimer=setTimeout(()=>{advanceTimer=null;if(view===(isExtra?'extra-quiz':'quiz')&&(isExtra?S.extraSession===d:sessionToday()===d)){if(d.finished){isExtra?showExtraFinished(d):showFinished(d);}else renderQuiz(isExtra);}},520);}
+ if(right){advanceTimer=setTimeout(()=>{advanceTimer=null;if(view===(isExtra?'extra-quiz':'quiz')&&(isExtra?activeExtraSession()===d:sessionToday()===d)){if(d.finished){isExtra?showExtraFinished(d):showFinished(d);}else renderQuiz(isExtra);}},520);}
 }
 function finishDay(d){if(!d.finished){d.finished=true;d.finishedAt=new Date().toISOString();persist();}}
-function showFinished(d,studyDate=today()){const isToday=studyDate===today();showView('finished');ROOT.innerHTML=`<section class="panel center success-panel"><div class="receipt-card" id="receipt-card"><div class="receipt-symbol">✓</div><div class="receipt-kicker">單字日課 · 學習完成</div><h1>任務完成！</h1><div class="receipt-user">${esc(S.settings.nickname||'學習者')}</div><div class="receipt-date">${formatDay(studyDate)} <span>台灣時間</span></div><div class="receipt-number">${d.passed.length}<small> / ${d.goal} 個</small></div><div class="receipt-bottom">🌟 每天累積一點點</div></div><p class="receipt-tip">📸 截圖完成卡，傳給老師</p><div class="sync-small" id="sync-indicator">${cloudUser?'雲端備份狀態：'+syncStatus:'尚未登入 · 僅本機保存'}</div>${isToday?`<div class="extra-actions"><button id="extra-review" class="extra-btn review">🔁 再練一次</button><button id="extra-preview" class="extra-btn preview" ${unseenCount()===0?'disabled':''}>🚀 繼續學新字</button></div>`:''}<div class="actions" style="justify-content:center"><button class="button secondary" data-view="${isToday?'home':'calendar'}">${isToday?'回首頁':'回月曆'}</button></div></section>`;
+function showFinished(d,studyDate=today()){const isToday=studyDate===today();showView('finished');ROOT.innerHTML=`<section class="panel center success-panel"><div class="receipt-card" id="receipt-card"><div class="receipt-symbol">✓</div><div class="receipt-kicker">升B衝A · 學習完成</div><h1>任務完成！</h1><div class="receipt-user">${esc(student?(classNames[student.seat]||student.seat+" 號"):S.settings.nickname||'學習者')}</div><div class="receipt-date">${formatDay(studyDate)} <span>台灣時間</span></div><div class="receipt-number">${d.passed.length}<small> / ${d.goal} 個</small></div><div class="receipt-bottom">🌟 每天累積一點點</div></div><p class="receipt-tip">📸 截圖完成卡，傳給老師</p><div class="sync-small" id="sync-indicator">${student?'雲端備份狀態：'+syncStatus:'尚未登入 · 僅本機保存'}</div>${isToday?`<div class="extra-actions"><button id="extra-review" class="extra-btn review">🔁 再練一次</button><button id="extra-preview" class="extra-btn preview" ${unseenCount()===0?'disabled':''}>🚀 繼續學新字</button></div>`:''}<div class="actions" style="justify-content:center"><button class="button secondary" data-view="${isToday?'home':'calendar'}">${isToday?'回首頁':'回月曆'}</button></div></section>`;
  if(isToday){ROOT.querySelector('#extra-review').onclick=()=>startExtra('review');ROOT.querySelector('#extra-preview').onclick=()=>startExtra('preview');}
  ROOT.querySelector('[data-view]').onclick=e=>showView(e.currentTarget.dataset.view);updateSyncTag();
 }
@@ -286,37 +619,15 @@ function renderLibrary(){const query=libraryQuery.trim().toLocaleLowerCase();
  ROOT.querySelector('#level-vocab').onchange=e=>{libraryLevel=e.target.value;libraryPage=0;renderLibrary();};
  ROOT.querySelector('#library-prev').onclick=()=>{libraryPage--;renderLibrary();};ROOT.querySelector('#library-next').onclick=()=>{libraryPage++;renderLibrary();};ROOT.querySelectorAll('[data-listen-word]').forEach(b=>b.onclick=()=>speak(WORDS_BY_ID.get(b.dataset.listenWord).word));ROOT.querySelectorAll('[data-listen-example]').forEach(b=>b.onclick=()=>speak(sentenceFor(WORDS_BY_ID.get(b.dataset.listenExample))));
 }
-function accountContent(){const configured=!!supabase,rate=S.settings.voiceRate||0.86;return `${hero()}<section class="panel account-panel"><h2>☁ 保護學習進度</h2>${!configured?`<p class="notice compact">目前為本機試用。需要部署者完成雲端設定後，才能用帳號備份並在換手機後復原。</p>`:cloudUser?`<p class="muted small">已登入：${esc(cloudUser.email||'')}</p><div class="backup-status"><span id="sync-indicator">${syncStatus==='synced'?'☁ 已備份':syncStatus==='error'?'⚠ 備份失敗':'待備份'}</span></div><div class="actions"><button class="button" id="sync-now">立即備份</button><button class="button outline" id="sign-out">登出</button></div>`:`<div class="form-row"><div class="form-field"><label for="email">電子郵件</label><input id="email" type="email" autocomplete="email"></div><div class="form-field"><label for="password">密碼</label><input id="password" type="password" minlength="8" autocomplete="current-password"></div></div><div class="actions"><button class="button" id="sign-in">登入</button><button class="button secondary" id="sign-up">註冊</button></div><p class="help">註冊後可能需要先至信箱驗證。</p>`}</section><section class="panel"><h2>📲 放到手機主畫面</h2><div class="install-guide" id="install-guide"><p>iPhone：Safari 分享 → 加入主畫面</p><p>Android：Chrome 選單 → 安裝或建立捷徑</p></div><button class="button secondary" id="install-now">加入主畫面</button></section><section class="panel"><h2>🔊 朗讀速度</h2><div class="voice-picker"><button data-voice="0.72" class="voice-choice ${rate<=0.78?'selected':''}">慢速</button><button data-voice="0.86" class="voice-choice ${rate>0.78&&rate<0.97?'selected':''}">標準</button><button data-voice="1" class="voice-choice ${rate>=0.97?'selected':''}">一般</button><button id="voice-demo" class="listen-btn" type="button">🔊 試聽</button></div></section><section class="panel"><h2>👤 我的資料</h2><div class="form-field"><label for="nickname">顯示名稱</label><input id="nickname" maxlength="40" value="${esc(S.settings.nickname)}" placeholder="例如：7號 小安"></div><button id="save-nickname" class="button secondary">儲存</button><div class="divider"></div><div class="actions"><button id="export-backup" class="button outline">匯出備份檔</button><label class="button outline import-label" for="import-backup">匯入備份<input id="import-backup" type="file" accept=".json,application/json" hidden></label></div></section>`;}
-function renderAccount(){ROOT.innerHTML=accountContent();ROOT.querySelector('#save-nickname').onclick=async()=>{const nick=ROOT.querySelector('#nickname').value.trim();if(!nick){notify('請填寫顯示名稱');return;}S.settings.nickname=nick;persist();await syncProfile();notify('已儲存');};
- ROOT.querySelector('#export-backup').onclick=()=>downloadBlob(JSON.stringify({version:3,exportedAt:new Date().toISOString(),data:S},null,2),'單字日課_個人學習備份.json','application/json');
+function accountContent(){const rate=S.settings.voiceRate||0.86;return `${hero()}<section class="panel account-panel">${accountBox()}</section><section class="panel"><h2>📲 放到手機主畫面</h2><div class="install-guide" id="install-guide"><p>iPhone：Safari 分享 → 加入主畫面</p><p>Android：Chrome 選單 → 安裝或建立捷徑</p></div><button class="button secondary" id="install-now">加入主畫面</button></section><section class="panel"><h2>🔊 朗讀速度</h2><div class="voice-picker"><button data-voice="0.72" class="voice-choice ${rate<=0.78?'selected':''}">慢速</button><button data-voice="0.86" class="voice-choice ${rate>0.78&&rate<0.97?'selected':''}">標準</button><button data-voice="1" class="voice-choice ${rate>=0.97?'selected':''}">一般</button><button id="voice-demo" class="listen-btn" type="button">🔊 試聽</button></div></section><section class="panel"><h2>👤 我的資料</h2><div class="actions"><button id="export-backup" class="button outline">匯出備份檔</button><label class="button outline import-label" for="import-backup">匯入備份<input id="import-backup" type="file" accept=".json,application/json" hidden></label></div></section>`;}
+function renderAccount(){ROOT.innerHTML=accountContent();accountEvents(); ROOT.querySelector('#export-backup').onclick=()=>downloadBlob(JSON.stringify({version:3,exportedAt:new Date().toISOString(),data:S},null,2),'升B衝A_個人學習備份.json','application/json');
  ROOT.querySelector('#import-backup').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>4*1024*1024){notify('檔案過大');return;}
  try{const pack=JSON.parse(await file.text()),d=pack?.data;if(pack.version!==3||!d||!d.settings||!d.progress||!d.days||!GOALS.includes(d.settings.goal)||Array.isArray(d.progress)||Array.isArray(d.days)||typeof d.progress!=='object'||typeof d.days!=='object')throw new Error('檔案格式不正確');if(Object.keys(d.progress).some(id=>!WORDS_BY_ID.has(id)))throw new Error('包含陌生的字庫項目');
  if(!confirm('將備份合併進目前的學習進度？'))return;S=mergeStates(S,d);persist();notify('備份已合併');showView('home');}catch(err){notify('匯入失敗：'+err.message);}};
  ROOT.querySelectorAll('[data-voice]').forEach(b=>b.onclick=()=>{S.settings.voiceRate=Number(b.dataset.voice);persist();renderAccount();});
  ROOT.querySelector('#voice-demo').onclick=()=>speak('I study English every day.');
  ROOT.querySelector('#install-now').onclick=installApp;const guide=ROOT.querySelector('#install-guide');if(isStandalone())guide.innerHTML='<p>✓ 已經從主畫面開啟</p>';
- if(!supabase)return;if(cloudUser){ROOT.querySelector('#sign-out').onclick=signOut;ROOT.querySelector('#sync-now').onclick=async()=>{if(!cloudReady){await handleLogin(cloudUser);notify(cloudReady?'已重新連上雲端':'雲端仍無法連線，請檢查網路');return;}pendingSync=true;syncStatus='pending';updateSyncTag();const ok=await flushCloudBackup();notify(ok?'雲端備份完成':'備份尚未成功，請檢查網路或資料庫設定');};}
- else{ROOT.querySelector('#sign-in').onclick=()=>authForm('login');ROOT.querySelector('#sign-up').onclick=()=>authForm('signup');}
 }
-async function authForm(mode){const email=ROOT.querySelector('#email').value.trim(),password=ROOT.querySelector('#password').value;if(!email.includes('@')||password.length<8){notify('請填寫有效信箱與至少 8 碼密碼。');return;}try{const response=mode==='signup'?await supabase.auth.signUp({email,password}):await supabase.auth.signInWithPassword({email,password});if(response.error)throw response.error;if(mode==='signup'&&!response.data.session)notify('帳號已送出，請先至信箱完成驗證，再回來登入。');else{notify('登入成功。');await handleLogin(response.data.user);}}catch(e){notify('帳號操作失敗：'+e.message);}}
-async function handleLogin(user){if(!user)return;cloudUser=user;cloudReady=false;syncStatus='pending';localStorage.setItem('vocab-last-account',user.id);localKey='vocab-daily-v3:'+user.id;
- let local=loadLocal(localKey),remote=null,loaded=false;
- try{const result=await supabase.from('student_progress').select('payload').eq('user_id',user.id).maybeSingle();if(result.error)throw result.error;remote=result.data?.payload;loaded=true;}
- catch(e){console.warn('無法讀取雲端進度',e);notify('目前只能讀取這台裝置的紀錄；請稍後再試。');}
- S=mergeStates(local,remote);
- // 首次登入時，允許學生自行選擇是否合併同一台裝置的訪客紀錄。
- const guest=loadLocal('vocab-daily-v3:guest');
- if(loaded&&(Object.keys(guest.progress).length||Object.keys(guest.days).length)&&!localStorage.getItem('vocab-guest-migration:'+user.id)){
-  const yes=confirm('這台裝置有未登入的學習紀錄，要合併到這個帳號嗎？（若是共用裝置，請選取消）');
-  if(yes)S=mergeStates(S,guest);
-  localStorage.setItem('vocab-guest-migration:'+user.id,'asked');
- }
- localStorage.setItem(localKey,JSON.stringify(S));cloudReady=loaded;pendingSync=loaded;syncStatus=loaded?'pending':'error';updateSyncTag();
- if(loaded){await syncProfile();await flushCloudBackup();}
- showView('home');
-}
-async function signOut(){if(cloudUser&&cloudReady&&pendingSync)await flushCloudBackup();try{await supabase.auth.signOut();}catch(e){console.warn(e);}
- cloudUser=null;cloudReady=false;localStorage.removeItem('vocab-last-account');localKey='vocab-daily-v3:guest';S=loadLocal(localKey);syncStatus='local';updateSyncTag();notify('已登出');showView('account');}
 function downloadBlob(contents,name,mime){const blob=new Blob([contents],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function isStandalone(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}
 function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
@@ -327,15 +638,12 @@ async function installApp(){if(isStandalone()){notify('已經放到主畫面囉'
 function bindGlobalUI(){document.querySelectorAll('.nav-btn[data-view],#account-shortcut').forEach(b=>{if(!b.dataset.bound){b.addEventListener('click',()=>showView(b.dataset.view));b.dataset.bound='1';}});document.querySelectorAll('.nav-btn[data-practice]').forEach(b=>{if(!b.dataset.bound){b.addEventListener('click',()=>startPractice(b.dataset.practice));b.dataset.bound='1';}});
  const install=document.getElementById('install-shortcut');if(install)install.addEventListener('click',installApp);
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;});
- window.addEventListener('online',()=>{if(cloudUser&&!cloudReady)handleLogin(cloudUser).catch(e=>console.warn(e));else if(cloudUser&&cloudReady&&pendingSync)queueProgressSync();else if(!cloudUser&&localKey!=='vocab-daily-v3:guest')notify('網路已恢復，重新開啟 App 並登入即可同步學習紀錄。');});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloudUser&&cloudReady&&pendingSync)queueProgressSync();});
  const toggle=document.getElementById('mobile-menu-toggle');if(toggle&&!toggle.dataset.bound){toggle.addEventListener('click',toggleMobileMenu);toggle.dataset.bound='1';}
  window.addEventListener('resize',()=>{if(!mobileMode())closeMobileMenu();},{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu();});
 }
-function showView(name){clearTimeout(advanceTimer);advanceTimer=null;view=name;document.querySelectorAll('.nav-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.view===name));closeMobileMenu();if(name==='home')renderHome();else if(name==='calendar')renderCalendar();else if(name==='library')renderLibrary();else if(name==='account')renderAccount();}
-async function init(){bindGlobalUI();try{WORDS=await loadWordsData();if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005)throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));const offlineAccount=localStorage.getItem('vocab-last-account');if(offlineAccount){localKey='vocab-daily-v3:'+offlineAccount;}S=loadLocal(localKey);
- const c=window.VOCAB_CLOUD_CONFIG||{};if(c.url&&c.anonKey&&window.supabase?.createClient){supabase=window.supabase.createClient(c.url,c.anonKey);try{const {data:{session}}=await supabase.auth.getSession();if(session?.user)await handleLogin(session.user);}catch(e){console.warn('初始登入失敗',e);}}updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+function showView(name){leaveGame();clearTimeout(advanceTimer);advanceTimer=null;view=name;document.querySelectorAll('.nav-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.view===name));closeMobileMenu();if(name==='home')renderHome();else if(name==='calendar')renderCalendar();else if(name==='library')renderLibrary();else if(name==='account')renderAccount();else if(name==='pk')lobby();}
+async function init(){bindGlobalUI();try{await prepareClass();WORDS=await loadWordsData();if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005)throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
  }catch(e){ROOT.innerHTML=`<section class="panel"><h2>字庫載入失敗</h2><p>${esc(e.message)}</p><p>請確認 <code>index.html</code>、<code>app.js</code>、<code>styles.css</code>、<code>word-data-full.json</code> 與 <code>word-data-full.js</code> 都在同一個資料夾。</p><p>若放到網站伺服器（例如 GitHub Pages）可讀取 JSON；若是直接雙擊本機 HTML，系統會改用內建字庫。</p></section>`;console.error(e);}}
-window.__VOCAB_TEST__={today,dateTaipei,addDays,diffDays,getWords:()=>WORDS,getState:()=>S,makePlan:startPlan,lightMetrics,groupOf,go:showView,login:handleLogin,mergeStates,installApp,startPractice,startExtra,questionMode};
+window.__VOCAB_TEST__={today,dateTaipei,addDays,diffDays,getWords:()=>WORDS,getState:()=>S,makePlan:startPlan,lightMetrics,groupOf,go:showView,mergeStates,installApp,startPractice,startExtra,questionMode};
 init();
 })();
