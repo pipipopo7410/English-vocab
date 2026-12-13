@@ -1,8 +1,8 @@
-// 升B衝A v5.0 — PWA install + public app files offline cache.
+// 升B衝A v5.0.1 — PWA install + public app files offline cache.
 // Only public assets are cached.
-const CACHE='vocab-daily-v5.0-shengBchongA';
+const CACHE='vocab-daily-v5.0.1-shengBchongA';
 const CORE=[
- './', './index.html','./styles.css','./app.js','./firebase.js',
+ './', './index.html','./styles.css?v=501','./app.js?v=501','./firebase.js',
  './word-data-full.json','./word-data-full.js','./manifest.webmanifest',
  './icon-192.png','./icon-512.png','./icon-512-maskable.png',
  './apple-touch-icon.png','./favicon.png'
@@ -18,7 +18,7 @@ self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);
  if(u.origin!==self.location.origin)return;
  // Fresh HTML and cloud config are preferred online. Offline HTML falls back to cache.
- const networkFirst=event.request.mode==='navigate'||u.pathname.endsWith('/app.js');
+ const networkFirst=event.request.mode==='navigate'||u.pathname.endsWith('/index.html');
  if(networkFirst){
   event.respondWith(fetch(event.request).then(res=>{
    if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(event.request,copy)).catch(()=>{});}
