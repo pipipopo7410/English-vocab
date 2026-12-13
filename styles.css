@@ -476,3 +476,162 @@ main{min-width:0}
 .seatbar.visitor{background:#e8f7f5;justify-content:space-between}
 .visitor small{display:block;margin-top:4px}
 @media(max-width:550px){.seatbar #visitor{flex:1 0 100%}.seatbar #end-guest{max-width:110px}}
+/* Fixed student viewport. Keep native form editing and pinch zoom available. */
+html,body{overflow:hidden;overscroll-behavior:none;height:100%;width:100%}
+body{position:fixed;inset:0}
+body .app-shell{height:var(--vh,100dvh);max-width:1350px;width:100%;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:10px;margin:auto}
+.app-shell .topbar{position:static;padding:0 5px;margin:0;min-height:0;flex:none}
+.brand span,.nav-footer,.nav-group-title,.mobile-menu-toggle,.eyebrow,.hero:not(.home-task-merged),.progress-meta,.goal-forecast small,.goal-btn>span:last-child,.goal-btn b small,.seatbar small:empty{display:none!important}
+.topbar .brand-symbol{width:36px;height:36px;font-size:18px}
+.topbar .brand strong{font-size:21px}
+.app-shell .layout{display:grid;grid-template-columns:165px minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;gap:14px;flex:1;margin:0}
+.layout .side-nav{position:static;align-self:center;display:flex;flex-direction:column;gap:5px;margin:0;padding:8px;max-height:none;overflow:visible;transform:none}
+.side-nav .nav-btn{min-height:0;padding:10px 8px}
+.viewport{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden}
+#view-root{flex:none;min-width:0;width:100%;max-width:1020px;padding:0;margin:0;display:block}
+#view-root .panel,#view-root .hero{padding:clamp(12px,2vh,22px);margin:0}
+#view-root>*+*{margin-top:10px}
+#view-root .task-progress{margin:10px 0}
+#view-root .goal-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#view-root .goal-btn{min-height:0;padding:9px 3px;text-align:center;align-items:center}
+.goal-grid .goal-btn .goal-name{font-size:14px}
+#view-root .goal-forecast{margin:8px 0 0;padding:4px 8px;display:flex;align-items:center;justify-content:center;gap:10px}
+#view-root .goal-forecast strong{font-size:16px;margin:0}
+#view-root .section-head{margin-bottom:8px}
+#view-root .seatbar,#view-root #welcome{padding:10px 14px;margin-bottom:0;gap:6px 10px}
+#view-root .seatbar:not(.visitor) small{flex-basis:auto}
+#view-root .seatbar .button{flex:auto;min-height:38px;padding:8px 10px;white-space:nowrap}
+#view-root .seatbar input{width:60px;padding:7px 4px}
+#view-root .seatbar label{font-size:14px}
+#view-root .vocab-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#view-root .vocab-item{padding:8px 12px;min-width:0;overflow-wrap:anywhere}
+#view-root .library-example{margin:0}
+#view-root .vocab-line button{min-height:30px;padding:4px 10px}
+#view-root .page-nav{margin-top:8px}
+#view-root .searchbox{display:grid;grid-template-columns:2fr 1fr 1fr;gap:6px}
+#view-root .searchbox>*{min-width:0;width:100%;padding:8px}
+#view-root .quiz-card{padding:clamp(12px,2.2vmin,28px);margin:auto;width:100%;max-width:900px;height:100%;max-height:770px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(min-content,1fr) auto;gap:clamp(9px,2vh,22px);align-content:center}
+#view-root .quiz-inline,#view-root .word-row,#view-root .example-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;flex-wrap:nowrap}
+#view-root .quiz-inline{border-bottom:1px solid var(--line);padding:0 0 10px}
+#view-root .quiz-inline b{white-space:nowrap;font-size:16px}
+#view-root .quiz-inline .progress-track{display:block;min-width:0;margin:0}
+#view-root #quiz-back,#view-root #quiz-next,#view-root .listen-btn{width:auto;min-height:40px;padding:8px 14px;display:inline-flex;align-items:center;justify-content:center;text-align:center;flex:none;margin:0}
+#view-root [hidden]{display:none!important}
+#view-root .quiz-word{font-size:clamp(25px,4.8vmin,42px);line-height:1.2;overflow-wrap:anywhere;min-width:0;margin:0}
+#view-root .quiz-prompt{font-size:13px;color:#657995;margin:0 0 4px}
+#view-root .context-example{padding:10px 14px;margin:12px 0 0}
+#view-root .context-example p{margin:4px 0 0;line-height:1.4;font-size:clamp(16px,2.45vmin,22px)}
+#view-root .options,.playing .pkopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:10px;margin:0}
+#view-root .option,#view-root .pkopts button{display:flex;justify-content:center;align-items:center;text-align:center;line-height:1.28;overflow-wrap:anywhere;min-width:0;width:100%;min-height:48px;padding:9px;font-size:clamp(16px,2.5vmin,22px);font-weight:750}
+#view-root .quiz-bottom{display:none;margin:0}
+#view-root .answer-panel{margin:0;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:45px;padding:5px 10px}
+#view-root .answer-panel p{margin:0;line-height:1.3}
+#view-root .answer-panel #quiz-next{white-space:normal;max-width:45%}
+#view-root .spell-form{align-self:start;display:flex;gap:8px}
+#spell-input{min-width:0;flex:1}
+#view-root .duel{max-width:780px;margin:auto}
+.duel #join input{width:145px}
+#view-root .playing{height:100%;display:grid;grid-template-rows:auto minmax(145px,1.25fr) minmax(min-content,1fr);gap:8px;padding:10px;max-width:960px;max-height:900px}
+.playing .score{padding:0 6px}
+.playing .pkline{margin:0;font-size:clamp(14px,2.2vmin,18px)}
+.playing #clock{color:#273859}
+.playing progress{appearance:none;border:none;background:#e4ebf6;border-radius:9px;overflow:hidden;height:13px}
+.playing progress::-webkit-progress-bar{background:#e4ebf6}
+.playing progress::-webkit-progress-value{background:linear-gradient(90deg,#1454e9,#33deff);transition:width .18s}
+.playing #hp2::-webkit-progress-value{background:linear-gradient(90deg,#e32845,#ff9144)}
+.stage{position:relative;background:#12255c url('ring.webp') center /100% 100% no-repeat;border-radius:16px;overflow:hidden}
+#ring{position:absolute;inset:0;width:100%;height:100%}
+.stage #combo,.stage #quit{position:absolute;top:8px;left:8px;background:#0b1747da;color:#fff;padding:6px 11px;font:bold 14px system-ui;border-radius:12px;border:1px solid #ffffff75}
+.stage #quit{left:auto;right:8px}
+.playing #quiz{display:grid;grid-template-rows:auto 1fr auto;gap:6px;align-content:center;min-width:0}
+.playing #quiz h1{margin:0;font-size:clamp(23px,4vmin,38px);line-height:1.2}
+.playing #feedback{margin:0;min-height:1.4em;line-height:1.4}
+#miss-review{margin:12px auto}
+@media(max-width:960px),(max-height:580px){
+ .app-shell .layout{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto;gap:6px}
+ .layout .side-nav{order:2;width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;padding:4px;inset:auto;bottom:auto}
+ .layout .side-nav .nav-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 0;min-width:0;font-size:13px;line-height:1.25}
+ .layout .side-nav .nav-btn span{font-size:clamp(10px,2.7vw,14px);white-space:nowrap;letter-spacing:0}
+ .layout .side-nav .nav-account{display:none}
+ .top-actions .text-button{display:block!important}
+ body.focus .topbar{display:none}
+}
+@media(max-width:649px){
+ #view-root .vocab-list{grid-template-columns:1fr}
+ #view-root .searchbox input{grid-column:1/-1}
+ #view-root .searchbox{grid-template-columns:1fr 1fr}
+ .topbar .brand strong{font-size:17px}
+ .topbar .brand-symbol{width:30px;height:30px;font-size:15px}
+ #view-root .seatbar{padding:9px;gap:6px}
+ #view-root .seatbar small{font-size:12px}
+ #view-root .seatbar .button{font-size:14px;padding:7px}
+ #view-root .task-hero-head>div:first-child{display:flex;align-items:center;justify-content:space-between}
+ #view-root .task-hero-head h1{font-size:19px}
+ #view-root .task-hero-head p{font-size:13px;margin:0}
+ #view-root .button{min-height:40px}
+ #view-root .listen-btn{padding:7px 10px}
+ #view-root .duel .actions{gap:8px;margin:12px 0}
+ #view-root .duel .actions button{width:auto;flex:auto}
+}
+@media(orientation:landscape) and (max-height:600px){
+ body.focus .side-nav{display:none}
+ body.focus .layout{grid-template-rows:minmax(0,1fr)}
+ #view-root .quiz-card{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;gap:8px 16px;padding:12px}
+ #view-root .quiz-inline,#view-root .answer-panel{grid-column:1/-1}
+ #view-root .question-block{align-self:center}
+ #view-root .playing{grid-template-columns:1.25fr 1fr;grid-template-rows:auto 1fr}
+ .playing .score{grid-column:1/-1}
+ .playing .stage{min-height:165px}
+ .playing .pkopts{gap:6px}
+ #view-root .playing .pkopts button{font-size:15px;padding:5px}
+ #view-root .quiz-inline{padding-bottom:4px}
+ #view-root .context-example{margin-top:6px}
+ .app-shell .topbar{display:none}
+ .layout .side-nav{grid-template-columns:repeat(7,minmax(0,1fr))}
+ .layout .side-nav .nav-account{display:flex}
+ #view-root:has(.home-task-merged){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #view-root:has(.home-task-merged)>:first-child{grid-column:1/-1;margin:0}
+ #view-root .task-hero-head{grid-template-columns:repeat(3,1fr)}
+ #view-root .task-hero-head>div:first-child{grid-column:1/-1;display:flex;justify-content:space-between}
+ #view-root .task-hero-head h1{font-size:17px}
+ #view-root .task-hero-head p{margin:0}
+ #view-root .home-quickstat,#view-root .hero-date{min-height:0;padding:4px}
+ #view-root .learning-goals .goal-grid{grid-template-columns:1fr 1fr 1fr}
+ #view-root .hero,#view-root .panel{padding:8px}
+ #view-root .goal-forecast,#view-root .progress-meta{display:none}
+ #view-root .calendar-grid .cal-day{min-height:0;padding:3px}
+}
+body .app-shell{min-height:0}
+.viewport{align-self:stretch}
+.layout .side-nav{min-height:0}
+#view-root .quiz-inline{flex-direction:row}
+#view-root .option,#view-root .pkopts button{font-size:clamp(17px,2.5vmin,23px)}
+#view-root .quiz-word{font-size:clamp(29px,4.8vmin,42px)}
+#view-root .quiz-inline .progress-track{height:9px}
+#view-root .playing{grid-template-rows:auto minmax(140px,1fr) minmax(min-content,1.25fr)}
+@media(orientation:landscape) and (max-height:600px){
+ #view-root .playing{grid-template-rows:auto 1fr}
+ #view-root .quiz-word{font-size:24px}
+ #view-root .quiz-card .option{font-size:16px}
+ #view-root .quiz-card .listen-btn{min-height:34px}
+ #view-root .home-task-merged .task-hero-head>div:first-child{display:none}
+ #view-root .account-panel~.panel{margin:0}
+ #view-root:has(.account-panel){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #view-root:has(.account-panel) .panel{margin:0}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #view-root .vocab-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ #view-root .searchbox{display:grid;grid-template-columns:2fr 1fr 1fr;gap:5px}
+ #view-root .searchbox>*{min-width:0;padding:5px}
+ #view-root .searchbox+p{margin:3px}
+ #view-root .panel:has(.calendar-bar) .section-head{display:none}
+ #view-root .calendar-bar{margin:0 0 4px}
+ #view-root .calendar-bar button,#view-root .page-nav button{min-height:34px;padding:5px 10px}
+ #view-root .weekday{padding:0}
+ #view-root .calendar-grid{gap:3px}
+ #view-root .calendar-grid .cal-day{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
+ #view-root .cal-note{margin:0;font-size:11px}
+ #view-root .duel:has(#bot) h1{display:inline;font-size:19px;margin-left:12px}
+ #view-root .duel:has(#bot) p{margin:4px}
+ #view-root .duel:has(#bot) .actions{margin:8px 0 0}
+}

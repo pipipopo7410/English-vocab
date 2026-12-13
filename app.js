@@ -179,11 +179,11 @@ function toggleGuest(active){
  updateSyncTag();showView('home');
 }
 function guestNotice(){
- return '<div class="seatbar visitor"><div><b>訪客模式</b><small>本次練習不存檔，離開或重整即清空。</small></div><button type="button" class="button outline" id="end-guest">結束訪客</button></div>'
+ return '<div class="seatbar visitor"><div><b>訪客模式</b><small>離開即清空</small></div><button type="button" class="button outline" id="end-guest">結束訪客</button></div>'
 }
 function seatForm(){
  if(guest)return guestNotice();
- return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button><small id="msg" role="status">${classId?'班級練習 · 請輸入自己的座號':'學生請開啟班級連結，訪客練習不存檔。'}</small></form>`
+ return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button><small id="msg" role="status">${classId?'':'學生請用班級連結'}</small></form>`
 }
 let student=null, backend, busy=false;
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
@@ -254,7 +254,7 @@ async function sync(refresh=false){
 }
 function accountBox(){
  if(!student)return seatForm();
- return `<h2 id="sync-indicator"></h2><p>易錯字 ${Object.keys(misses(S)).length} 個。換裝置前請先確認已同步。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div><div class="divider"></div><p>重新開始會清空這個座號的任務、專項練習和易錯字。此裝置可復原最近一次重設。</p><div class="actions"><button class="button outline" id="reset">重新開始</button>${localStorage.getItem(localKey+':undo')?'<button class="button secondary" id="undo">復原上次進度</button>':''}</div>`;
+ return `<h2 id="sync-indicator"></h2><p>易錯字 ${Object.keys(misses(S)).length} 個。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div><div class="divider"></div><p>重設全部練習，本機可復原一次。</p><div class="actions"><button class="button outline" id="reset">重新開始</button>${localStorage.getItem(localKey+':undo')?'<button class="button secondary" id="undo">復原上次進度</button>':''}</div>`;
 }
 function accountEvents(){
  if(guest){pkEl('end-guest').onclick=()=>toggleGuest(false);return}
@@ -339,20 +339,21 @@ function mergeStates(a,b){if(a&&b&&(a.epoch||0)!==(b.epoch||0))return {...((a.ep
 let game;
 const pkEl=id=>ROOT.querySelector('#'+id);
 function leaveGame(){
+ stopRing();
  const g=game;if(!g)return;game=null;
  clearInterval(g.tick);clearTimeout(g.next);clearTimeout(g.expiry);g.unsub?.();g.network?.();
  g.clean?.();
 }
 function lobby(){
  leaveGame();const n=Object.keys(misses(S)).length;
- ROOT.innerHTML=`<section class="panel duel"><small>90 秒　／　100 HP</small><h1>單字 PK</h1><p>選對扣對手 10 點，連答加重攻擊。答錯中斷連擊，收進易錯字。</p>
- <label>本機出題範圍<select id="pool"><option value="all">會考 2000 單字</option><option value="mine" ${n?'':'disabled'}>個人易錯字（${n}）</option></select></label>
+ ROOT.innerHTML=`<section class="panel duel"><small>90 秒　／　100 HP</small><h1>單字 PK</h1><p>答對出拳，連擊加傷。</p>
+ <label>題庫　<select id="pool"><option value="all">會考 2000 單字</option><option value="mine" ${n?'':'disabled'}>個人易錯字（${n}）</option></select></label>
  <div class="actions"><button class="button" id="create">開好友房</button><button class="button secondary" id="random">隨機配對</button><button class="button outline" id="bot">電腦陪練</button></div>
  <form id="join" class="actions"><input id="room" placeholder="6 位房號" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button class="button">加入房間</button></form>
- <p>各自選題，時間到比剩餘 HP。對戰不計入每日進度。</p></section>`;
+ <p></p></section>`;
  if(guest){
   pkEl('create').remove();pkEl('random').remove();
-  pkEl('join').outerHTML='<p>訪客不建立連線紀錄，可使用電腦陪練。登入後可與同學對戰。</p>';
+  pkEl('join').outerHTML='<p>登入可雙人對戰</p>';
   pkEl('bot').onclick=()=>begin('bot');return
  }
  for(const kind of ['create','random','bot'])pkEl(kind).onclick=()=>begin(kind);
@@ -361,8 +362,12 @@ function lobby(){
 function result(title,g){
  if(game!==g)return;
  leaveGame();
- ROOT.innerHTML=`<section class="panel duel"><h2>${title}</h2><p>答對 ${g.hits} 題　最高連擊 ${g.best}</p>${g.wrong.map(w=>'<p><b>'+esc(w.word)+'</b>　'+esc(w.chinese)+'</p>').join('')}<button class="button" id="again">回對戰大廳</button></section>`;
- pkEl('again').onclick=lobby;
+ ROOT.innerHTML=`<section class="panel duel"><h2>${title}</h2><p>答對 ${g.hits} 題　最高連擊 ${g.best}</p><div id="miss-review"></div><button class="button" id="again">回對戰大廳</button></section>`;
+ let index=0;
+ function review(){const w=g.wrong[index];if(!w)return;
+ pkEl('miss-review').innerHTML='<b>'+esc(w.word)+'</b> · '+esc(w.chinese)+'<br><button id="more" class="button outline">錯題 '+(index+1)+' / '+g.wrong.length+' ›</button>';
+ pkEl('more').onclick=()=>{index=(index+1)%g.wrong.length;review()}}
+ review();pkEl('again').onclick=lobby;
 }
 async function begin(kind,code){
  const pool=pkEl('pool').value==='mine'?Object.keys(misses(S)).map(id=>WORDS_BY_ID.get(id)).filter(Boolean):WORDS;
@@ -418,38 +423,42 @@ async function begin(kind,code){
 }
 function fight(g,start){
  clearTimeout(g.expiry);g.started=start;g.botNext=start+3300;
- ROOT.innerHTML=`<section class="panel duel"><div class="pkline"><b id="me"></b><strong id="clock"></strong><b id="them"></b></div><div class="pkline"><progress id="hp1" max="100"></progress><progress id="hp2" max="100"></progress></div><p id="combo"></p><div id="quiz"></div><button class="button outline" id="quit">退出</button></section>`;
+ ROOT.innerHTML=`<section class="panel duel playing"><div class="score"><div class="pkline"><b id="me"></b><strong id="clock"></strong><b id="them"></b></div><div class="pkline"><progress id="hp1" max="100"></progress><progress id="hp2" max="100"></progress></div></div><div class="stage"><canvas id="ring" aria-label="藍方是你，紅方是對手"></canvas><span id="combo"></span><button id="quit">退出</button></div><div id="quiz"></div></section>`;
+ startRing(g);
  pkEl('quit').onclick=()=>{if(confirm('要退出這場對戰嗎？')){if(g.f)g.f.set(g.out,-1).catch(()=>{});lobby()}};
  g.tick=setInterval(()=>tick(g),150);tick(g);
 }
 function tick(g){
- if(game!==g)return;
+ if(game!==g||g.ending)return;
  const t=Date.now()+(g.f?.offset||0),elapsed=t-g.started;
  if(g.taken===-1)return result('對手已退出',g);
  if(g.bot&&t>=g.botNext){g.botNext=t+3300;if(Math.random()<.73)g.taken+=10}
  const mine=100-g.taken,other=100-g.dealt;
- pkEl('me').textContent='你 '+mine+' HP';pkEl('them').textContent=(g.bot?'電腦 ':'對手 ')+other+' HP';
- pkEl('hp1').value=mine;pkEl('hp2').value=other;
+ ringScore(g,mine,other);
  pkEl('clock').textContent=elapsed<0?'準備 '+Math.ceil(-elapsed/1000):Math.max(0,Math.ceil(90-elapsed/1000))+' 秒';
  pkEl('combo').textContent=g.disconnected?'連線中斷，等待重連…':'連擊 × '+g.combo;
  if(elapsed>=90000||mine<=0||other<=0){
   if(g.sending&&elapsed<95000)return;
+  if((mine<=0||other<=0)&&!g.disconnected&&!g.sending){
+   g.ending=true;clearInterval(g.tick);clearTimeout(g.next);
+   g.next=setTimeout(()=>result(mine===other?'平手':mine>other?'K.O.　你贏了！':'K.O.　對手獲勝',g),1950);return
+  }
   return result(g.disconnected||g.sending?'連線中斷，未判定勝負':mine===other?'平手':mine>other?'你贏了！':'再挑戰一次',g)
  }
  if(elapsed<0||g.disconnected||g.locked)return;
  g.locked=true;
  if(!g.deck.length)g.deck=shuffle([...g.pool]);
  const w=g.deck.pop(),choices=shuffle([w,...distractors(w,'e2c')]);
- pkEl('quiz').innerHTML='<h1>'+esc(w.word)+'</h1><div class="pkopts">'+choices.map(x=>'<button class="button outline">'+esc(x.chinese)+'</button>').join('')+'</div><p id="feedback">選出中文意思</p>';
+ pkEl('quiz').innerHTML='<h1>'+esc(w.word)+'</h1><div class="pkopts">'+choices.map(x=>'<button class="button outline">'+esc(x.chinese)+'</button>').join('')+'</div><p id="feedback"></p>';
  const buttons=[...pkEl('quiz').querySelectorAll('button')];
  buttons.forEach((b,i)=>b.onclick=async()=>{
-  if(game!==g||g.disconnected||Date.now()+(g.f?.offset||0)>=g.started+90000)return;
+  if(game!==g||g.ending||g.disconnected||Date.now()+(g.f?.offset||0)>=g.started+90000)return;
   buttons.forEach(x=>x.disabled=true);buttons[choices.indexOf(w)].classList.add('good');
   const right=choices[i]===w;
   if(right){
    g.hits++;g.best=Math.max(g.best,++g.combo);
    const hit=Math.min(100-g.dealt,10+Math.min(5,g.combo-1));
-   pkEl('feedback').textContent='答對！對手 −'+hit+' HP';
+   pkEl('feedback').textContent='✓ '+w.chinese;
    if(g.f){
     g.sending=true;
     try{await g.f.set(g.out,g.dealt+hit)}catch{return result('傳送失敗，未判定勝負',g)}
@@ -461,7 +470,7 @@ function tick(g){
    pkEl('feedback').textContent=w.word+' · '+w.chinese;
   }
   if(game!==g)return;tick(g);
-  g.next=setTimeout(()=>g.locked=false,right?500:1350);
+  if(!g.ending)g.next=setTimeout(()=>g.locked=false,right?620:1200);
  });
 }
 function sessionToday(){return S.days[today()]||null;}
@@ -480,7 +489,7 @@ function hero(){const left=Math.max(0,diffDays(today(),EXAM));return `<section c
 function goalButtons(){const current=S.settings.goal,locked=!!sessionToday(),m=lightMetrics();return `<div class="goal-grid">
  <button class="goal-btn ${current===15?'selected':''}" data-goal="15" aria-pressed="${current===15}"><span class="goal-name">🌱 輕量組</span><b>${m.planned}<small> 個／今天</small></b><span>新 ${m.dailyNew} ＋複習 ${m.reviews}</span></button>
  <button class="goal-btn ${current===30?'selected':''}" data-goal="30" aria-pressed="${current===30}"><span class="goal-name">✨ 標準組</span><b>30<small> 個／天</small></b><span>固定配額</span></button>
- <button class="goal-btn ${current===50?'selected':''}" data-goal="50" aria-pressed="${current===50}"><span class="goal-name">🚀 考前衝刺</span><b>50<small> 個／天</small></b><span>固定配額</span></button></div>${locked?'<p class="help">今日任務已開始，切換組別從明天生效。</p>':''}`;}
+ <button class="goal-btn ${current===50?'selected':''}" data-goal="50" aria-pressed="${current===50}"><span class="goal-name">🚀 考前衝刺</span><b>50<small> 個／天</small></b><span>固定配額</span></button></div>${locked?'<p class="help">明天起生效</p>':''}`;}
 
 function progressBar(done,total){return `<div class="progress-track"><div style="width:${total?Math.min(100,done/total*100):0}%"></div></div><div class="progress-meta"><span>${done} / ${total} 詞目</span><span>${total?Math.round(done/total*100):0}%</span></div>`;}
 function renderHome(){
@@ -488,7 +497,7 @@ function renderHome(){
  const extra=S.extraSession?.day===today()&&!S.extraSession.finished?S.extraSession:null;
  const left=Math.max(0,diffDays(today(),EXAM));
  ROOT.innerHTML=`<section class="hero home-task-merged"><div class="task-hero-head"><div><div class="eyebrow">會考單字 · 每天一點</div><h1>☀️ 今日任務</h1><p>${goalLabel(day)} · ${g} 個</p></div><div class="hero-date"><small>距離會考</small><b>${left} 天</b><small>5 / 15–16</small></div><div class="home-quickstat quickstat-learned"><span>首次答對</span><strong>${WORDS.length-unseenCount()}</strong><small>／${WORDS.length}</small></div><div class="home-quickstat quickstat-mastered"><span>已精熟</span><strong>${matureCount()}</strong><small>跨日記住</small></div></div><div class="task-progress"><div class="task-status"><span>${finish?'✓ 已完成':day?'進行中':'今天一起開始'}</span><strong>${passed} / ${g}</strong></div>${progressBar(passed,g)}</div><button id="start-study" class="button wide big-action">${finish?'查看完成紀錄':day?'繼續今日練習 →':'開始今日練習 →'}</button>${finish?`<div class="extra-actions"><button id="extra-review-home" class="extra-btn review">🔁 再練一次</button><button id="extra-preview-home" class="extra-btn preview" ${unseenCount()===0?'disabled':''}>🚀 繼續學新字</button></div>`:''}${extra?`<button id="extra-resume-home" class="button outline wide resume-extra" style="margin-top:10px">接著練 ${goalLabel(extra)} · ${extra.passed.length}/${extra.goal}</button>`:''}</section>`+
- `<section class="panel learning-goals"><div class="section-head"><div><h2>📆 每日學習量</h2><p>選一個適合自己的節奏</p></div></div>${goalButtons()}<div class="goal-forecast"><span>🏁 首輪預估</span><strong>${formatDay(projection.date)}</strong><small>剩下 ${projection.remaining} 個未首次答對${S.settings.goal===15?` · 每天約 ${m.dailyNew} 個新字`:''}</small></div></section>`;
+ `<section class="panel learning-goals"><div class="section-head"><div><h2>📆 每日學習量</h2></div></div>${goalButtons()}<div class="goal-forecast"><span>🏁 首輪預估</span><strong>${formatDay(projection.date)}</strong><small>剩下 ${projection.remaining} 個未首次答對${S.settings.goal===15?` · 每天約 ${m.dailyNew} 個新字`:''}</small></div></section>`;
  if(!student){ROOT.insertAdjacentHTML('afterbegin',seatForm());accountEvents()}else{ROOT.insertAdjacentHTML('afterbegin','<section id="welcome"></section>');welcome()}
  ROOT.querySelector('#start-study').addEventListener('click',()=>finish?showFinished(day):startStudy());
  ROOT.querySelectorAll('[data-goal]').forEach(b=>b.addEventListener('click',()=>setGoal(+b.dataset.goal)));
@@ -569,10 +578,61 @@ function questionMode(w,day){if(day?.kind==='practice'){if(day.mode!=='mixed')re
 function shuffle(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
 function sentenceFor(w,hide=false){const out=w.sentence.replace('{word}',hide?'______':w.word);return out.replace(/^[a-z]/,c=>c.toUpperCase());}
 function cnMain(w){return w.chinese.split(/[／；/]/)[0].trim();}
-function distractors(w,mode){const base=WORDS.filter(a=>a.id!==w.id && a.level===w.level && cnMain(a)!==cnMain(w));
- // 相同詞性優先，減少「完全不同類型」的選項；仍排除與目標中文直譯重複者
- const pos=x=>(x.speech||'').split(/[./]/)[0];const mainPos=pos(w);const same=shuffle(base.filter(x=>mainPos&&pos(x)===mainPos));const rest=shuffle(base.filter(x=>!same.includes(x)));const selected=[];const meanings=new Set([cnMain(w)]);
- for(const x of [...same,...rest]){if(mode==='e2c'&&meanings.has(cnMain(x)))continue;if(selected.length>=3)break;selected.push(x);meanings.add(cnMain(x));}return selected;}
+const nearSets=[
+ 'ant bee fly mosquito butterfly spider beetle','difficult easy simple hard complicated impossible important possible','beautiful lovely pretty handsome ugly cute','fast slow quick rapid late early','big little small tall large short long high low deep wide narrow','picnic camp barbecue trip hike outing','breakfast dinner lunch meal snack supper','spring summer autumn winter','kitchen bedroom bathroom living-room dining-room','apple orange banana peach pear grape pineapple','red blue orange pink yellow green black purple','bike car bus train airplane taxi truck','cat dog rabbit mouse hamster','doctor nurse dentist patient','read write spell speak listen learn study','carry bring take send fetch','borrow lend rent spend','left right straight north south east west','rain snow sun fog cloud wind','buy sell pay cost spend','before after between during','look watch see hear','shirt skirt coat dress pants shorts','arm leg head hand foot shoulder knee','hungry thirsty sleepy tired','school classroom library gym playground','fork knife spoon plate bowl cup','milk juice tea coffee water','ship boat plane train','angry happy sad nervous excited afraid','tomorrow yesterday today tonight','minute hour week month year','mother father brother sister cousin uncle aunt'
+].map(x=>x.split(' '));
+const twins=['ant and','quite quiet','dessert desert','form from','lose loose','than then','there their','sheep ship','angel angle','hear here','buy by','meet meat','right write','flower flour','weather whether','except expect','bear beer','mouse mouth','cook cool','foot food','water waiter','bread beard','late lately','piece peace','price prize','kitchen chicken','plan plane','week weak','house horse','through though','feel fell','walk work','word world','live leave','sit set','bed bad','hat hot','bag big','cut cute','shirt skirt','fruit foot','glass grass'].map(x=>x.split(' '));
+const poolCache=new Map();
+function distance(a,b){
+ let prev=Array.from({length:b.length+1},(_,i)=>i),older;
+ for(let i=1;i<=a.length;i++){
+  const row=[i];for(let j=1;j<=b.length;j++){
+   row[j]=Math.min(prev[j]+1,row[j-1]+1,prev[j-1]+(a[i-1]!==b[j-1]));
+   if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])row[j]=Math.min(row[j],older[j-2]+1)
+  }older=prev;prev=row
+ }return prev[b.length]
+}
+const parts=x=>x.chinese.replace(/（[^）]*）/g,'').split(/[／；/、，;]+/).map(t=>t.trim().replace(/(.)的$/,'$1')).filter(Boolean);
+const cleanWord=x=>x.word.toLowerCase().trim();
+const synonyms=['fast quick rapid','big large huge','small tiny little','easy simple','difficult hard','beautiful pretty lovely','smart clever bright','happy glad pleased','start begin','end finish','bike bicycle','plane airplane','autumn fall','dinner supper','speak talk','buy purchase','trip journey','correct right','sad unhappy','angry mad','gift present','sick ill','road street','near close','watch see look','hear listen','learn study','and also','maybe perhaps','couch sofa','mom mother','dad father'].map(s=>s.split(' '));
+const attributes=new WeakMap();
+function features(x){
+ if(!attributes.has(x))attributes.set(x,{word:cleanWord(x),main:cnMain(x),chars:[...new Set(cnMain(x))],gloss:parts(x),pos:(x.speech||(/的$/.test(cnMain(x))?'adj.':/地$/.test(cnMain(x))?'adv.':'')).split(/[./]/).filter(Boolean),topic:groupOf(x),aliases:[cleanWord(x),...synonyms.filter(s=>s.includes(cleanWord(x))).flat(),...(x.aliases||[]).map(v=>v.toLowerCase())]});
+ return attributes.get(x)
+}
+function conflicts(x,y){
+ const a=features(x),b=features(y);
+ return a.aliases.some(t=>b.aliases.includes(t))||a.gloss.some(t=>b.gloss.includes(t))
+}
+function distractors(w,mode){
+ let pool=poolCache.get(w.id);
+ if(!pool){
+  const a=features(w),word=a.word,similar=nearSets.filter(s=>s.includes(word)).flat(),pair=twins.filter(s=>s.includes(word)).flat();
+  const rank=[];
+  for(const x of WORDS){
+   if(x===w||conflicts(w,x))continue;
+   const b=features(x),n=b.word,same=a.pos.some(p=>b.pos.includes(p)),diff=Math.abs(word.length-n.length);
+   const shared=b.chars.filter(c=>a.main.includes(c)&&!/[的了和一不（）， ]/.test(c)).length;
+   const category=(similar.includes(n)?34:0)+(a.topic===b.topic?9:0)+(same?12:0)+Math.min(3,shared)*6+(x.level===w.level?2:0);
+   const limit=word.length>=5?2:1;
+   const d=diff<=limit&&word.length>1?distance(word,n):99;
+   rank.push({x,category,look:pair.includes(n)?100:d<=limit?32-10*d+(word[0]===n[0]?3:0)+(same?2:0):0})
+  }
+  pool={look:rank.filter(t=>t.look).sort((a,b)=>b.look-a.look).slice(0,8),topic:rank.sort((a,b)=>b.category-a.category).slice(0,35)};
+  poolCache.set(w.id,pool)
+ }
+ const chosen=[];
+ function add(list,field){
+  const valid=list.filter(t=>chosen.every(x=>!conflicts(x,t.x)));
+  if(!valid.length)return;
+  const close=valid.filter(t=>t[field]>=valid[0][field]-2).slice(0,6);
+  chosen.push(close[Math.floor(Math.random()*close.length)].x)
+ }
+ if(pool.look.length)add(pool.look,'look');
+ for(let i=0;i<3&&chosen.length<3;i++)add(pool.topic,'category');
+ if(chosen.length<3)for(const x of WORDS){if(!conflicts(w,x)&&chosen.every(y=>!conflicts(x,y)))chosen.push(x);if(chosen.length===3)break}
+ return chosen
+}
 function renderQuiz(isExtra=false){view=isExtra?'extra-quiz':'quiz';clearTimeout(advanceTimer);advanceTimer=null;document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',isExtra&&activeExtraSession()?.kind==='practice'?b.dataset.practice===activeExtraSession().mode:b.dataset.view==='home'));
  const d=isExtra?activeExtraSession():sessionToday();if(!d)return showView('home');if(d.queue.length===0){if(isExtra){finishExtra(d);showExtraFinished(d);}else{finishDay(d);showFinished(d);}return;}
  const id=d.queue[0],w=WORDS_BY_ID.get(id);if(!w){d.queue.shift();persist();return renderQuiz(isExtra);}
@@ -583,7 +643,10 @@ function renderQuiz(isExtra=false){view=isExtra?'extra-quiz':'quiz';clearTimeout
  else if(mode==='spell'){prompt='試著拼出英文';question=w.chinese;}
  else{prompt='用例句找出正確的字';question=w.chinese;}
  const example=sentenceFor(w,mode!=='e2c');
- ROOT.innerHTML=`<div class="quiz-top"><button id="quiz-back" class="button outline">← 返回</button><span class="wordmark">${goalLabel(d)} · ${d.passed.length}/${d.goal}</span></div>${d.kind==='practice'?'<p class="practice-note">考前加強練習，不影響 2,000 字學習進度。</p>':''}<section class="quiz-card"><div class="quiz-inline"><b>${d.passed.length} / ${d.goal}</b>${progressBarOnly(d.passed.length,d.goal)}</div><div class="divider"></div><div class="quiz-prompt">${esc(prompt)}</div><div class="quiz-word">${esc(question)}</div><div class="context-example"><div class="example-row"><span class="example-mark">📖 情境例句</span><div class="sound-actions"><button id="sound-btn" type="button" class="listen-btn" ${mode!=='e2c'?'hidden':''} aria-label="朗讀單字">🔊 聽單字</button><button id="sound-sentence" type="button" class="listen-btn" aria-label="朗讀情境例句">🔊 聽例句</button></div></div><p>${esc(example)}</p></div>${mode==='spell'?'<form id="spell-form" class="spell-form"><input id="spell-input" type="text" aria-label="輸入英文拼寫" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="輸入英文" required maxlength="50"><button class="button" type="submit">確認</button></form>':`<div id="options" class="options">${choices.map(option=>`<button class="option" data-opt="${esc(option.id)}">${esc(mode==='e2c'?option.chinese:option.word)}</button>`).join('')}</div>`}<div id="answer-box" hidden></div><div class="quiz-bottom"><button id="quiz-next" class="button" hidden>下一題 →</button></div></section>`;
+ ROOT.innerHTML=`<section class="quiz-card"><div class="quiz-inline"><button id="quiz-back" class="button outline">← 返回</button><b>${d.passed.length} / ${d.goal}</b>${progressBarOnly(d.passed.length,d.goal)}</div>
+ <div class="question-block"><div class="quiz-prompt">${mode==='e2c'?'英翻中':mode==='cloze'?'克漏字':mode==='c2e'?'中翻英':'拼寫'}</div>
+ <div class="word-row"><div class="quiz-word">${esc(question)}</div><button id="sound-btn" type="button" class="listen-btn" ${mode!=='e2c'?'hidden':''} aria-label="朗讀單字">🔊 聽單字</button></div>
+ <div class="context-example"><div class="example-row"><span class="example-mark">例句</span><button id="sound-sentence" type="button" class="listen-btn" aria-label="朗讀情境例句">🔊 聽例句</button></div><p>${esc(example)}</p></div></div>${mode==='spell'?'<form id="spell-form" class="spell-form"><input id="spell-input" type="text" aria-label="輸入英文拼寫" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="輸入英文" required maxlength="50"><button class="button" type="submit">確認</button></form>':`<div id="options" class="options">${choices.map(option=>`<button class="option" data-opt="${esc(option.id)}">${esc(mode==='e2c'?option.chinese:option.word)}</button>`).join('')}</div>`}<div id="answer-box" hidden></div><div class="quiz-bottom"><button id="quiz-next" class="button" hidden>下一題 →</button></div></section>`;
  ROOT.querySelector('#quiz-back').onclick=()=>showView('home');ROOT.querySelector('#sound-btn').onclick=()=>speak(w.word);ROOT.querySelector('#sound-sentence').onclick=()=>speak(sentenceFor(w,mode!=='e2c'&&!answered).replace(/_{3,}/g,' ... '));
  ROOT.querySelectorAll('[data-opt]').forEach(b=>b.addEventListener('click',()=>answer(b.dataset.opt)));
  if(mode==='spell'){ROOT.querySelector('#spell-form').onsubmit=e=>{e.preventDefault();answer(ROOT.querySelector('#spell-input').value);};ROOT.querySelector('#spell-input').focus();}
@@ -614,10 +677,10 @@ function answer(chosenId){const isExtra=view==='extra-quiz',d=isExtra?activeExtr
  else{if(d.kind!=='practice')updateLearning(w,false,false);d.fails[w.id]=(d.fails[w.id]||0)+1;d.queue.shift();d.queue.splice(Math.min(2,d.queue.length),0,w.id);}
  persist();
  const panel=ROOT.querySelector('#answer-box');panel.hidden=false;panel.className='answer-panel';
- if(right){panel.innerHTML='<b>✓ 答對了！</b>';}else{
-  panel.innerHTML=`<b>再記一下 👀</b><p><strong>${esc(w.word)}</strong> · ${esc(w.chinese)}</p><p class="small">${esc(sentenceFor(w))}</p>`;
+ ROOT.querySelector('.context-example p').textContent=sentenceFor(w);if(right){panel.innerHTML='<b>✓ 答對了！</b>';}else{
+  panel.innerHTML=`<p><strong>${esc(w.word)}</strong> · ${esc(w.chinese)}</p>`;
  }
- const wordSound=ROOT.querySelector('#sound-btn');wordSound.hidden=false;ROOT.querySelector('#sound-sentence').setAttribute('aria-label','朗讀完整例句');const next=ROOT.querySelector('#quiz-next');next.hidden=right;next.textContent=d.queue.length?'下一題 →':(isExtra?'查看練習成果':'查看今日完成');
+ panel.append(ROOT.querySelector('#quiz-next'));const wordSound=ROOT.querySelector('#sound-btn');wordSound.hidden=false;ROOT.querySelector('#sound-sentence').setAttribute('aria-label','朗讀完整例句');const next=ROOT.querySelector('#quiz-next');next.hidden=right;next.textContent=d.queue.length?'下一題 →':(isExtra?'查看練習成果':'查看今日完成');
  ROOT.querySelector('.quiz-inline b').textContent=`${d.passed.length} / ${d.goal}`;
  ROOT.querySelector('.quiz-inline .progress-track>div').style.width=`${d.passed.length/d.goal*100}%`;
  if(d.queue.length===0){if(isExtra)finishExtra(d);else finishDay(d);}
@@ -629,15 +692,16 @@ function showFinished(d,studyDate=today()){const isToday=studyDate===today();sho
  ROOT.querySelector('[data-view]').onclick=e=>showView(e.currentTarget.dataset.view);updateSyncTag();
 }
 function renderCalendar(){if(!calendarCursor)calendarCursor=today().slice(0,7);const [year,month]=calendarCursor.split('-').map(Number);const first=new Date(Date.UTC(year,month-1,1));const offset=(first.getUTCDay()+6)%7;const n=new Date(Date.UTC(year,month,0)).getUTCDate();const stamps=[];for(let i=0;i<offset;i++)stamps.push('');for(let day=1;day<=n;day++)stamps.push(`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`);
- ROOT.innerHTML=`${hero()}<section class="panel"><div class="section-head"><div><h2>學習月曆</h2><p>點完成的日期，可查看那天的截圖卡。</p></div></div><div class="calendar-bar"><button id="prev-month" class="button secondary">‹ 上個月</button><span class="cal-title">${year} 年 ${month} 月</span><button id="next-month" class="button secondary">下個月 ›</button></div><div class="calendar-grid">${['一','二','三','四','五','六','日'].map(x=>`<div class="weekday">週${x}</div>`).join('')}${stamps.map(date=>{if(!date)return '<div class="cal-day blank"></div>';const d=S.days[date];const exam=date===EXAM||date==='2027-05-16';const cls=`cal-day ${date===today()?'today':''} ${d?.finished?'done':d&&date<today()?'missed':''} ${exam?'exam':''}`;const info=exam?'會考':d?.finished?`✓ ${d.passed.length} 字`:d?`${d.passed.length}/${d.goal}`:'';return d?.finished?`<button type="button" data-receipt="${date}" class="${cls}" title="點擊查看 ${esc(date)} 的完成卡"><div class="num">${+date.slice(8)}</div><div class="cal-note">${esc(info)}</div></button>`:`<div class="${cls}" title="${esc(date)} ${esc(info)}"><div class="num">${+date.slice(8)}</div><div class="cal-note">${esc(info)}</div></div>`;}).join('')}</div><div class="legend"><span>🟩 完成當日配額</span><span>🟧 開始但尚未完成</span><span>🟨 會考日</span></div></section>`;
+ ROOT.innerHTML=`${hero()}<section class="panel"><div class="section-head"><div><h2>學習月曆</h2><p></p></div></div><div class="calendar-bar"><button id="prev-month" class="button secondary">‹ 上個月</button><span class="cal-title">${year} 年 ${month} 月</span><button id="next-month" class="button secondary">下個月 ›</button></div><div class="calendar-grid">${['一','二','三','四','五','六','日'].map(x=>`<div class="weekday">週${x}</div>`).join('')}${stamps.map(date=>{if(!date)return '<div class="cal-day blank"></div>';const d=S.days[date];const exam=date===EXAM||date==='2027-05-16';const cls=`cal-day ${date===today()?'today':''} ${d?.finished?'done':d&&date<today()?'missed':''} ${exam?'exam':''}`;const info=exam?'會考':d?.finished?`✓ ${d.passed.length} 字`:d?`${d.passed.length}/${d.goal}`:'';return d?.finished?`<button type="button" data-receipt="${date}" class="${cls}" title="點擊查看 ${esc(date)} 的完成卡"><div class="num">${+date.slice(8)}</div><div class="cal-note">${esc(info)}</div></button>`:`<div class="${cls}" title="${esc(date)} ${esc(info)}"><div class="num">${+date.slice(8)}</div><div class="cal-note">${esc(info)}</div></div>`;}).join('')}</div><div class="legend"><span>🟩 完成當日配額</span><span>🟧 開始但尚未完成</span><span>🟨 會考日</span></div></section>`;
  ROOT.querySelector('#prev-month').onclick=()=>changeMonth(-1);ROOT.querySelector('#next-month').onclick=()=>changeMonth(1);ROOT.querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>showFinished(S.days[b.dataset.receipt],b.dataset.receipt));}
 function changeMonth(delta){const [y,m]=calendarCursor.split('-').map(Number);const d=new Date(Date.UTC(y,m-1+delta,1));calendarCursor=`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`;renderCalendar();}
+function librarySize(){return innerHeight<460?2:innerWidth<650?(innerHeight<700?2:3):innerHeight<740?4:6}
 function renderLibrary(){const query=libraryQuery.trim().toLocaleLowerCase();
  const subset=WORDS.filter(w=>(libraryLevel==='all'||w.level===libraryLevel)&& (libraryTopic==='all'||groupOf(w)===libraryTopic) &&(!query||[w.word,w.chinese,w.official_label,...w.aliases].some(s=>String(s).toLocaleLowerCase().includes(query))));
  // 字庫可按學習主題瀏覽；不是按字母順序排每日任務。
- const pages=Math.max(1,Math.ceil(subset.length/24));libraryPage=Math.min(libraryPage,pages-1);const page=subset.slice(libraryPage*24,libraryPage*24+24);
+ const size=librarySize();const pages=Math.max(1,Math.ceil(subset.length/size));libraryPage=Math.min(libraryPage,pages-1);const page=subset.slice(libraryPage*size,libraryPage*size+size);
  ROOT.innerHTML=`<section class="hero"><div><div class="eyebrow">THEMES</div><h1>主題字庫 📚</h1></div><div class="hero-date"><small>全部詞目</small><b>${WORDS.length}</b></div></section><section class="panel"><div class="searchbox"><input id="search-vocab" value="${esc(libraryQuery)}" placeholder="🔍 搜尋單字／中文" aria-label="搜尋字庫"><select id="topic-vocab" aria-label="主題分類"><option value="all">全部主題</option>${TOPICS.map(topic=>`<option value="${esc(topic)}" ${libraryTopic===topic?'selected':''}>${esc(topic)}</option>`).join('')}</select><select id="level-vocab"><option value="all">全部字級</option><option value="basic" ${libraryLevel==='basic'?'selected':''}>基本詞目</option><option value="extended" ${libraryLevel==='extended'?'selected':''}>延伸詞目</option></select></div><p class="muted small">共 ${subset.length} 個詞目</p><div class="vocab-list">${page.map(w=>`<div class="vocab-item"><div class="vocab-line"><b>${esc(w.word)}</b><button type="button" class="listen-btn tiny" data-listen-word="${esc(w.id)}" aria-label="朗讀 ${esc(w.word)}">🔊</button></div><span class="small">${esc(w.chinese)}</span><div class="vocab-line"><p class="library-example">${esc(sentenceFor(w))}</p><button type="button" class="listen-btn tiny" data-listen-example="${esc(w.id)}" aria-label="朗讀例句">🔊</button></div></div>`).join('')}</div><div class="page-nav"><button class="button secondary" id="library-prev" ${libraryPage===0?'disabled':''}>上一頁</button><span class="small muted">${libraryPage+1} / ${pages}</span><button class="button secondary" id="library-next" ${libraryPage>=pages-1?'disabled':''}>下一頁</button></div></section>`;
- const input=ROOT.querySelector('#search-vocab');let timer;input.oninput=e=>{libraryQuery=e.target.value;libraryPage=0;clearTimeout(timer);timer=setTimeout(()=>{renderLibrary();document.querySelector('#search-vocab')?.focus();},230);};
+ const input=ROOT.querySelector('#search-vocab');let timer;input.oninput=e=>{libraryQuery=e.target.value;libraryPage=0;clearTimeout(timer);timer=setTimeout(()=>{if(view!=='library')return;renderLibrary();document.querySelector('#search-vocab')?.focus();},230);};
  ROOT.querySelector('#topic-vocab').onchange=e=>{libraryTopic=e.target.value;libraryPage=0;renderLibrary();};
  ROOT.querySelector('#level-vocab').onchange=e=>{libraryLevel=e.target.value;libraryPage=0;renderLibrary();};
  ROOT.querySelector('#library-prev').onclick=()=>{libraryPage--;renderLibrary();};ROOT.querySelector('#library-next').onclick=()=>{libraryPage++;renderLibrary();};ROOT.querySelectorAll('[data-listen-word]').forEach(b=>b.onclick=()=>speak(WORDS_BY_ID.get(b.dataset.listenWord).word));ROOT.querySelectorAll('[data-listen-example]').forEach(b=>b.onclick=()=>speak(sentenceFor(WORDS_BY_ID.get(b.dataset.listenExample))));
@@ -665,6 +729,152 @@ function bindGlobalUI(){document.querySelectorAll('.nav-btn[data-view],#account-
  window.addEventListener('resize',()=>{if(!mobileMode())closeMobileMenu();},{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMobileMenu();});
 }
 function showView(name){leaveGame();clearTimeout(advanceTimer);advanceTimer=null;view=name;document.querySelectorAll('.nav-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.view===name));closeMobileMenu();if(name==='home')renderHome();else if(name==='calendar')renderCalendar();else if(name==='library')renderLibrary();else if(name==='account')renderAccount();else if(name==='pk')lobby();}
+let boxing;
+function stopRing(){
+ if(!boxing)return;
+ cancelAnimationFrame(boxing.frame);
+ clearTimeout(boxing.timer);
+ boxing=null;
+}
+function ringScore(g,mine,other){
+ const r=boxing;if(!r||r.g!==g)return;
+ if(r.mine===mine&&r.other===other)return;
+ const now=performance.now();
+ for(const [i,n] of [r.other-other,r.mine-mine].entries()){
+  if(n>0)r.punch[i]={time:now,damage:n,ko:i?mine<=0:other<=0}
+ }
+ r.mine=mine;r.other=other;
+ function show(){
+  if(boxing!==r)return;
+  pkEl('me').textContent='你 '+mine+' HP';
+  pkEl('them').textContent=(g.bot?'電腦 ':'對手 ')+other+' HP';
+  pkEl('hp1').value=mine;pkEl('hp2').value=other
+ }
+ clearTimeout(r.timer);
+ if(mine===100&&other===100)show();else r.timer=setTimeout(show,175)
+}
+function startRing(g){
+ stopRing();
+ const canvas=pkEl('ring'),c=canvas.getContext('2d');
+ const r=boxing={g,frame:0,punch:[null,null]};
+ const clamp=x=>Math.min(1,Math.max(0,x)),dark='#0c1731';
+ function oval(x,y,rx,ry,color,line=0){
+  c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=color;c.fill();
+  if(line){c.strokeStyle=dark;c.lineWidth=line;c.stroke()}
+ }
+ function line(a,b,color,width){
+  c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()
+ }
+ function limb(a,b,w,color){line(a,b,dark,w+5);line(a,b,color,w)}
+ function label(txt,x,y,size,color){
+  c.font='1000 italic '+size+'px system-ui';c.textAlign='center';c.strokeStyle=dark;c.lineWidth=5;c.strokeText(txt,x,y);c.fillStyle=color;c.fillText(txt,x,y)
+ }
+ function fighter(i,t,width){
+  const p=r.punch[i],q=r.punch[1-i],at=p?t-p.time:1e5,ht=q?t-q.time-175:1e5;
+  const reach=at<175?Math.pow(at/175,2):1-clamp((at-206)/230);
+  const hurt=ht<0?0:clamp(ht/75)*(1-clamp((ht-85)/300));
+  const fall=q?.ko?clamp((ht-50)/520):0;
+  const side=i?-1:1,base=76;
+  const shift=reach*37-hurt*23+fall*4;
+  const b=Math.sin(t/145+i*2)*3*(1-fall);
+  const color=i?'#ff4c43':'#288bff',light=i?'#ffafa0':'#8ff3ff',shade=i?'#a81e3d':'#24409d',skin=i?'#c78552':'#ffbf87';
+  c.save();c.scale(side,1);c.translate(-base,0);
+  oval(shift*.6,0,48+fall*21,7,'#0c264766');
+  c.translate(shift,0);
+  if(fall){
+   c.translate(2*fall,-12*Math.sin(fall*Math.PI)-31*fall+Math.sin(fall*Math.PI*3)*4);
+   c.rotate(-Math.PI*.5*fall);c.translate(0,fall*65)
+  }
+  const hips=[-3,-55+b],footA=[-29+reach*4,-7],footB=[26-reach*13,-7];
+  for(const [j,f] of [footB,footA].entries()){
+   const knee=[j?-17:28,-34+b];
+   limb(hips,knee,17,skin);limb(knee,f,13,skin);limb([f[0],-17],f,16,shade);limb(f,[f[0]+11,-6],13,color);line([f[0]-5,-1],[f[0]+17,-1],'white',3)
+  }
+  c.translate(-4,-54+b);c.rotate(reach*.17-hurt*.26);
+  function glove(x,y){
+   oval(x-3,y+8,13,10,'#fff',2.5);oval(x,y,17,16,shade,3);oval(x+1,y-3,15,12,color);oval(x+4,y-10,7,3,light);oval(x-10,y+6,7,8,color,2)
+  }
+  const fist=[34+55*reach,-37-25*reach],elbow=[22+24*reach,-11-36*reach];
+  limb([7,-34],elbow,14,skin);limb(elbow,fist,13,skin);glove(...fist);
+  limb([0,-11],[2,-35],35,color);line([-12,-18],[-12,-32],light,4);
+  limb([-10,0],[-14,10],19,shade);limb([9,0],[14,10],19,shade);line([-17,-7],[17,-7],dark,12);line([-17,-7],[17,-7],'#fff',7);
+  c.save();c.translate(4-hurt*6,-65);c.rotate(-hurt*.38);
+  oval(-1,-1,32,30,shade,3);oval(-2,-5,31,27,color);oval(-9,-23,13,4,light);
+  oval(7,2,24,21,skin,2.5);oval(30,6,5,4,skin,1.5);
+  for(const x of [8,24]){
+   if(hurt>.25||fall){line([x-3,0],[x+3,6],dark,2.5);line([x-3,6],[x+3,0],dark,2.5)}
+   else{oval(x,3,2.6,4,dark);line([x-4,-6],[x+3,-3],dark,3)}
+  }
+  line([12,14],[21,13],dark,2.4);
+  limb([-23,-6],[-21,12],16,color);oval(-22,2,8,9,shade);oval(-22,2,4,5,light);
+  line([-16,-15],[24,-15],dark,12);line([-16,-15],[24,-15],color,8);line([-9,-17],[17,-17],light,2);
+  c.restore();
+  const guard=[4+reach*3,-39+reach*7+fall*20];
+  limb([-13,-31],[-22,-12],15,skin);limb([-22,-12],guard,14,skin);glove(...guard);
+  c.restore();
+  if(ht>=0&&ht<530){
+   c.save();c.scale(side,1);c.translate(-base+32,-104);
+   c.globalAlpha=1-clamp((ht-180)/350);
+   if(ht<210){
+    for(let k=0;k<12;k++){
+     const a=k*Math.PI/6;
+     line([Math.cos(a)*6,Math.sin(a)*6],[Math.cos(a)*(20+ht*.11),Math.sin(a)*(20+ht*.11)],k%2?'white':'#ffdc4b',4)
+    }
+    oval(0,0,10,10,'#fff8ab')
+   }
+   c.scale(side,1);label('−'+q.damage,-side*23,-15-ht*.06,24,'#ffdf4d');c.restore()
+  }
+ }
+ function draw(t){
+  if(boxing!==r||!canvas.isConnected)return;
+  const d=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;
+  if(w&&h){
+   if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
+   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
+   const scale=Math.min(w/345,h/204)*d;
+   c.setTransform(scale,0,0,scale,w*d/2,h*d*.874);c.lineJoin=c.lineCap='round';
+   const ko=r.punch.find(p=>p?.ko);
+   const impact=r.punch.some(p=>p&&t-p.time>=175&&t-p.time<300);
+   if(impact&&!matchMedia('(prefers-reduced-motion: reduce)').matches)c.translate(Math.sin(t*.28)*3,Math.cos(t*.17)*2);
+   const first=(r.punch[0]?.time||0)>(r.punch[1]?.time||0)?1:0;
+   fighter(first,t,w);fighter(1-first,t,w);
+   if(ko&&t-ko.time>760)label('K.O.',0,-100,54,'#ffdc44')
+  }
+  r.frame=requestAnimationFrame(draw)
+ }
+ r.frame=requestAnimationFrame(draw)
+}
+if(!location.pathname.endsWith('/teacher.html')){
+ const frame=document.createElement('div');frame.className='viewport';
+ ROOT.replaceWith(frame);frame.append(ROOT);
+ let request=0,oldSize=librarySize();
+ function fit(){
+  request=0;
+  const playing=!!pkEl('ring'),review=!!pkEl('quiz-back');
+  document.body.classList.toggle('focus',playing||review);
+  ROOT.style.zoom='1';ROOT.style.height='auto';
+  const h=frame.clientHeight-2,w=frame.clientWidth;
+  if(h<1||w<1)return;
+  let z=1;
+  for(let i=0;i<4;i++){
+   const ratio=Math.min(h/Math.max(1,ROOT.scrollHeight*z),w/Math.max(1,ROOT.scrollWidth*z));
+   if(ratio>=.996)break;
+   z*=ratio*.993;ROOT.style.zoom=z
+  }
+  if(playing||review)ROOT.style.height=Math.floor(h/z)+'px';
+ }
+ function schedule(){if(!request)request=requestAnimationFrame(fit)}
+ function resize(){
+  const vp=window.visualViewport;
+  document.documentElement.style.setProperty('--vh',Math.round(vp?.height||innerHeight)+'px');
+  if(oldSize!==librarySize()&&view==='library'){libraryPage=Math.floor(libraryPage*oldSize/librarySize());renderLibrary()}
+  oldSize=librarySize();schedule()
+ }
+ new MutationObserver(changes=>{if(changes.some(m=>!['clock','combo','me','them'].includes(m.target.id)))schedule()}).observe(ROOT,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+ window.addEventListener('resize',resize);window.visualViewport?.addEventListener('resize',resize);
+ document.fonts.ready.then(schedule);resize()
+}
+
 async function startTeacher(){
  const status=pkEl('status');
  const secret=new URLSearchParams(location.hash.slice(1)).get('watch');
@@ -716,7 +926,7 @@ async function startTeacher(){
  }catch{status.textContent='無法連線，請檢查網路後重整。'}
 }
 
-async function init(){if(location.pathname.endsWith('/teacher.html'))return startTeacher();bindGlobalUI();try{await prepareClass();WORDS=await loadWordsData();if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005)throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+async function init(){if(location.pathname.endsWith('/teacher.html'))return startTeacher();bindGlobalUI();try{await prepareClass();WORDS=await loadWordsData();const andWord=WORDS.find(x=>x.id==="and");if(andWord?.chinese==="和；而且")andWord.chinese="和；以及；而且";if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005)throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
  }catch(e){ROOT.innerHTML=`<section class="panel"><h2>字庫載入失敗</h2><p>${esc(e.message)}</p><p>請確認 <code>index.html</code>、<code>app.js</code>、<code>styles.css</code>、<code>word-data-full.json</code> 與 <code>word-data-full.js</code> 都在同一個資料夾。</p><p>若放到網站伺服器（例如 GitHub Pages）可讀取 JSON；若是直接雙擊本機 HTML，系統會改用內建字庫。</p></section>`;console.error(e);}}
 window.__VOCAB_TEST__={today,dateTaipei,addDays,diffDays,getWords:()=>WORDS,getState:()=>S,makePlan:startPlan,lightMetrics,groupOf,go:showView,mergeStates,installApp,startPractice,startExtra,questionMode};
 init();
