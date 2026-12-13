@@ -472,3 +472,7 @@ main{min-width:0}
 #welcome{padding:16px 22px;border-radius:20px;background:linear-gradient(105deg,#fff5d9,#fffdf5);border:1px solid #ffe4a1;margin-bottom:16px;display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;color:#484330;line-height:1.6}
 #welcome b{color:#795019;font-size:1.15rem}
 #welcome span{font-weight:600}
+.seatbar small{flex-basis:100%}
+.seatbar.visitor{background:#e8f7f5;justify-content:space-between}
+.visitor small{display:block;margin-top:4px}
+@media(max-width:550px){.seatbar #visitor{flex:1 0 100%}.seatbar #end-guest{max-width:110px}}
