@@ -635,3 +635,94 @@ body .app-shell{min-height:0}
  #view-root .duel:has(#bot) p{margin:4px}
  #view-root .duel:has(#bot) .actions{margin:8px 0 0}
 }
+
+/* v5.3 — five study destinations */
+.app-shell .layout{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto;gap:6px}
+.layout .side-nav{position:static;order:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:1020px;margin:auto;padding:4px;gap:2px;justify-self:center;border-radius:18px}
+.layout .side-nav .nav-btn{display:flex;align-items:center;justify-content:center;min-width:0;padding:9px 0;gap:5px;text-align:center;line-height:1.2}
+.layout .side-nav .nav-btn span{font-size:clamp(11px,3vw,16px);white-space:nowrap}
+.topbar .top-actions{flex-wrap:nowrap;gap:5px}
+.topbar .brand{gap:6px;white-space:nowrap}
+.topbar .text-button{white-space:nowrap}
+.invite{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:10px 0;font-size:16px}
+.invite .button{width:auto}
+#view-root .gap-card .option{flex-direction:column;gap:5px}
+#view-root .gap-card .option small{font-weight:600;font-size:.87em}
+#view-root .gap-card .option:disabled{opacity:1}
+#view-root .gap-card .option.wrong{color:#9d4140;background:#ffedec}
+#view-root .gap-card .option.correct{color:#086248;background:#cef6e6}
+#view-root .gap-card .context-example{margin:0}
+#view-root .gap-card .context-example p{font-size:clamp(18px,2.7vmin,27px)}
+#view-root .gap-card .answer-panel p{font-size:clamp(15px,2.1vmin,19px)}
+#view-root .gap-card .answer-panel #quiz-next{flex:none}
+#view-root #swap-mode{min-height:32px;margin-left:6px;padding:4px 10px}
+#view-root .spell-form{align-self:center;flex-direction:row;align-items:stretch;margin:0}
+#view-root .spell-form button{width:auto}
+#view-root #spell-input{font-size:19px;width:100%;padding:10px;max-width:none}
+#view-root:has(.semester){container-type:size;align-self:stretch}
+.semester{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:clamp(4px,1cqh,12px);font-variant-numeric:tabular-nums;color:#243858}
+.timebox{background:linear-gradient(110deg,#152950,#254a78);display:flex;justify-content:center;align-items:center;gap:3cqw;color:#d1e7ff;border-radius:16px;padding:1.5cqh 0}
+.timebox strong{font-size:clamp(14px,2.4cqw,20px);white-space:nowrap}
+#digits{display:flex;align-items:baseline;gap:.64cqw;line-height:1.1;font-size:clamp(11px,1.9cqw,17px);white-space:nowrap}
+#digits b{color:white;font:bold min(6cqw,8cqh) ui-monospace,monospace;line-height:1;letter-spacing:-.055em}
+#digits b:last-child{color:#ffce77;font-size:min(5cqw,7cqh)}
+.plan-key,.date-key{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:clamp(12px,2.9cqw,17px);line-height:1.3;padding:0 1cqw}
+.plan-key strong{color:#215f9b}
+.date-key{justify-content:center;gap:3cqw;font-size:clamp(10px,2.6cqw,14px)}
+.date-key span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.date-key span:before{content:'';width:.85em;height:.85em;display:inline-block;border-radius:3px;background:var(--date-color);box-shadow:inset 0 0 0 1px #203d611c}
+.months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:min(1.5cqh,1.5cqw)}
+.month-card{background:#fff;border:1px solid #dfe7f3;border-radius:14px;display:grid;min-height:0;grid-template-rows:auto minmax(0,1fr);gap:.35cqh;padding:min(1cqw,1cqh);box-shadow:0 2px 5px #23365406}
+.month-card h3{margin:0;text-align:center;font-size:min(3.4cqh,2.6cqw);line-height:1.15}
+.month-card h3 small{color:#71859b;font-size:.7em;font-weight:500}
+.dates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));gap:min(.26cqw,.27cqh);font-size:min(2.55cqh,2.15cqw,19px);line-height:1}
+.dates b,.dates .date-cell{display:flex;align-items:center;justify-content:center;min-width:0;padding:0;margin:0;border:none;border-radius:clamp(3px,.7cqw,8px)}
+.dates b{color:#647795;font-size:.85em}
+.dates b:nth-child(n+6){color:#b05050}
+.date-cell{font:inherit;background:var(--date-color,transparent);color:#485a72}
+.semester .planned{--date-color:#d5eaff;color:#165486}
+.semester .target{--date-color:#245f9f;color:#fff;font-weight:800}
+.semester .partial{--date-color:#ffddc9;color:#9d411a}
+.semester .done{--date-color:#b6efd6;color:#125e42;font-weight:700;cursor:pointer}
+.semester .exam{--date-color:#ffe39a;color:#854111;font-weight:800}
+.semester .date-cell.today,.date-key .today:before{box-shadow:inset 0 0 0 2px #3655c2;font-weight:800}
+@container (aspect-ratio < 11/10){
+ .months{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ .dates{font-size:min(3.65cqw,1.94cqh,18px)}
+ .month-card h3{font-size:min(4cqw,2.5cqh)}
+ .timebox{flex-direction:column;gap:.7cqh;padding:1.1cqh}
+ .timebox strong{font-size:min(4cqw,2.6cqh)}
+ #digits b{font-size:7cqw}
+ #digits b:last-child{font-size:6cqw}
+}
+@media(max-width:600px){
+ .layout .side-nav .nav-btn{padding:5px 0;gap:3px;flex-direction:column}
+ .app-shell .topbar{padding:0;gap:3px}
+ .topbar .text-button,.topbar .install-link{padding:6px 7px}
+ .topbar .brand-symbol{display:none}
+ .topbar .brand strong{font-size:17px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ body .app-shell{padding-block:4px;gap:3px}
+ .layout .side-nav .nav-btn{flex-direction:row;font-size:13px;padding:5px 0}
+ .layout .side-nav .nav-btn span{font-size:12px}
+ .app-shell .layout{gap:3px}
+ .app-shell:has(.home-task-merged) .topbar{display:flex}
+ .topbar .brand-symbol{display:none}
+ .app-shell:has(.semester) .topbar{display:none}
+ .semester{gap:2px}
+ .month-card{padding:2px 3px;border-radius:7px}
+ .month-card h3{font-size:min(4.75cqh,15px)}
+ .months{gap:4px}
+ .dates{font-size:min(3.96cqh,15px);gap:.2cqh .2cqw}
+ .timebox{padding:3px;border-radius:9px}
+ .timebox strong,#digits,.plan-key,.date-key{font-size:11px}
+ .plan-key{position:absolute;right:1%;top:1px;color:#fff;flex-direction:column;gap:0;font-size:10px}
+ .plan-key strong{color:#fff}
+ .timebox{justify-content:flex-start;padding-left:2cqw}
+ #digits b{font-size:min(4cqw,9cqh)}
+ #digits b:last-child{font-size:min(3.5cqw,8cqh)}
+ body.focus .layout{grid-template-rows:minmax(0,1fr)}
+}
+.toast{pointer-events:none}
+#digits{padding-block:.45cqh}

@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <meta name="description" content="依教育部英語文課綱附錄五建立的會考單字每日複習工具">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=520">
+  <link rel="stylesheet" href="styles.css?v=530">
   <title>升B衝A｜會考 2000 字</title>
 </head>
 <body>
@@ -21,18 +21,15 @@
 <div class="app-shell">
   <header class="topbar">
     <div class="brand"><div class="brand-symbol">Aa</div><div><strong>升B衝A</strong><span>每天記得住，一路到會考</span></div></div>
-    <div class="top-actions"><span id="connect-tag" class="connection-pill">本機記錄</span><button id="install-shortcut" type="button" class="install-link" aria-label="加入手機主畫面">⊕ 安裝</button><button id="account-shortcut" class="text-button" data-view="account">帳號設定</button></div>
+    <div class="top-actions"><span id="connect-tag" class="connection-pill">本機記錄</span><button id="install-shortcut" type="button" class="install-link" aria-label="加入手機主畫面">⊕ 安裝</button><button id="library-shortcut" class="text-button" data-view="library">字庫</button><button id="account-shortcut" class="text-button" data-view="account">帳號</button></div>
   </header>
   <div class="layout">
     <nav class="side-nav" aria-label="主選單">
-      <button class="nav-btn active" data-view="home">☀️ <span>今日任務</span></button>
+      <button class="nav-btn active" data-view="home">☀️ <span>英翻中</span></button>
+      <button class="nav-btn nav-practice nav-c2e" data-practice="c2e">✍️ <span>中翻英</span></button>
+      <button class="nav-btn nav-practice nav-cloze" data-practice="cloze">📖 <span>克漏字</span></button>
       <button class="nav-btn" data-view="calendar">🗓️ <span>學習月曆</span></button>
-      <button class="nav-btn" data-view="library">📚 <span>字庫總覽</span></button>
       <button class="nav-btn" data-view="pk">⚡ <span>單字 PK</span></button>
-      <button class="nav-btn nav-account" data-view="account">👤 <span>帳號設定</span></button>
-      <div class="nav-group-title">考前加強</div>
-      <button class="nav-btn nav-practice nav-c2e" data-practice="c2e" aria-label="中翻英自主練習">✍️ <span>中翻英</span></button>
-      <button class="nav-btn nav-practice nav-cloze" data-practice="cloze" aria-label="克漏字自主練習">📖 <span>克漏字</span></button>
       <div class="nav-footer">依教育部 108 課綱英語文附錄五整理<br>會考：2027 / 05 / 15–16</div>
     </nav>
     <main id="view-root" aria-live="polite">
@@ -42,6 +39,6 @@
 </div>
 <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
 <script src="word-data-full.js"></script>
-<script src="app.js?v=520" defer></script>
+<script src="app.js?v=530" defer></script>
 </body>
 </html>
