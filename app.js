@@ -1,4 +1,4 @@
-/* 升B衝A v5.3 — Firebase */
+/* 升B衝A v5.4 — Firebase */
 (()=>{'use strict';
 const EXAM='2027-05-15', FINAL_STUDY='2027-05-14', GOALS=[15,30,50], GOAL_NAMES={15:'輕量組・浮動',30:'標準組',50:'考前衝刺組'};
 const ROOT=document.getElementById('view-root');
@@ -549,134 +549,81 @@ function startExtra(kind){currentPracticeMode=null;const todayDay=sessionToday()
 }
 const PRACTICE_MODES=['c2e','cloze'];
 function activeExtraSession(){return currentPracticeMode?S.practiceSessions?.[currentPracticeMode]||null:S.extraSession;}
-const CLOZE={
- "umbrella":["雨傘","It started to rain, so I opened my __ to stay dry.","開始下雨了，我撐起雨傘，免得淋濕。",["umbrella","key","wallet","camera"]],
- "key":["鑰匙","I can't unlock the front door because I lost my __.","我弄丟了鑰匙，所以打不開大門。",["umbrella","key","wallet","camera"]],
- "wallet":["皮夾","I keep my cash and credit cards in my __.","我把現金和信用卡放在皮夾裡。",["umbrella","key","wallet","camera"]],
- "camera":["相機","The photographer put a new lens on her __.","攝影師幫相機裝上了新鏡頭。",["umbrella","key","wallet","camera"]],
- "library":["圖書館","I borrowed three books from the school __ and returned them a week later.","我從學校圖書館借了三本書，一週後就還了。",["library","hospital","airport","bank"]],
- "hospital":["醫院","The ambulance took the injured driver to the __ for surgery.","救護車把受傷的駕駛送到醫院開刀。",["library","hospital","airport","bank"]],
- "airport":["機場","We went to the __ to catch our flight to Japan.","我們到機場搭機前往日本。",["library","hospital","airport","bank"]],
- "bank":["銀行","My sister opened a savings account at the __.","我姊姊在銀行開了儲蓄帳戶。",["library","hospital","airport","bank"]],
- "hungry":["餓的","I skipped breakfast, so I was very __ by noon.","我沒吃早餐，所以中午就很餓了。",["hungry","thirsty","sleepy","angry"]],
- "thirsty":["口渴的","My mouth is dry. I'm so __ that I could drink a whole bottle of water.","我口乾舌燥，渴得可以喝下一整瓶水。",["hungry","thirsty","sleepy","angry"]],
- "sleepy":["想睡的","I could hardly keep my eyes open because I was so __.","我睏得眼睛都快睜不開了。",["hungry","thirsty","sleepy","angry"]],
- "angry":["生氣的","Dad was so __ about the broken window that his face turned red and he shouted.","爸爸看到窗戶破了，氣得滿臉通紅，還大聲吼了起來。",["hungry","thirsty","sleepy","angry"]],
- "borrow":["借入","May I __ your pen? I'll give it back after class.","我可以借你的筆嗎？下課後我就還你。",["borrow","lend","spend","cost"]],
- "lend":["借出","I have two bikes, so I can __ you one for the weekend.","我有兩輛腳踏車，週末可以借你一輛。",["borrow","lend","spend","cost"]],
- "spend":["花費","How much time do you __ doing homework every day?","你每天花多少時間寫功課？",["borrow","lend","spend","cost"]],
- "cost":["價值、要價","How much does a ticket to the show __?","這場表演的票一張多少錢？",["borrow","lend","spend","cost"]],
- "dentist":["牙醫","My tooth hurt, so the __ checked it for cavities.","我牙痛，所以牙醫幫我檢查有沒有蛀牙。",["dentist","driver","farmer","waiter"]],
- "driver":["駕駛","The bus __ stopped at the red light and waited for it to turn green.","公車司機在紅燈前停車，等著綠燈亮起。",["dentist","driver","farmer","waiter"]],
- "farmer":["農夫","The __ grows rice in the fields behind our house.","那位農夫在我們家後面的田裡種稻。",["dentist","driver","farmer","waiter"]],
- "waiter":["服務生","The __ brought us menus and took our order.","服務生拿菜單給我們，並幫我們點餐。",["dentist","driver","farmer","waiter"]],
- "kitchen":["廚房","Mom is cooking dinner on the stove in the __.","媽媽正在廚房用爐子煮晚餐。",["kitchen","bedroom","bathroom","garage"]],
- "bedroom":["臥室","My bed and the lamp beside it are in my __.","我的床和床邊的燈都在我的臥室裡。",["kitchen","bedroom","bathroom","garage"]],
- "bathroom":["浴室","I left my towel next to the shower in the __.","我把毛巾放在浴室的淋浴間旁邊。",["kitchen","bedroom","bathroom","garage"]],
- "garage":["車庫","Dad parked the car inside the __ and shut the door.","爸爸把車停進車庫，然後關上門。",["kitchen","bedroom","bathroom","garage"]],
- "spring":["春天","After winter ends, the flowers start to bloom in __.","冬天結束後，花兒在春天開始綻放。",["spring","summer","autumn","winter"]],
- "summer":["夏天","In Taiwan, July and August are the hottest months of __.","在台灣，七月和八月是夏天最熱的兩個月。",["spring","summer","autumn","winter"]],
- "autumn":["秋天","The season between summer and winter is called __.","夏天和冬天之間的季節叫做秋天。",["spring","summer","autumn","winter"]],
- "winter":["冬天","In Japan, December marks the beginning of __, the coldest season.","在日本，十二月是最冷的季節冬天的開始。",["spring","summer","autumn","winter"]],
- "ear":["耳朵","I can hear well with my right __ but not my left one.","我的右耳聽得很清楚，但左耳聽不清楚。",["ear","nose","tongue","knee"]],
- "nose":["鼻子","I have a cold and can't breathe through my __.","我感冒了，無法用鼻子呼吸。",["ear","nose","tongue","knee"]],
- "tongue":["舌頭","The soup was so hot that I burned my __ when I tasted it.","湯太燙了，我試喝時燙傷了舌頭。",["ear","nose","tongue","knee"]],
- "knee":["膝蓋","The joint in the middle of your leg that bends when you sit is your __.","坐下時，腿中間會彎曲的關節就是膝蓋。",["ear","nose","tongue","knee"]],
- "before":["在…之前","Please wash your hands __ you start eating, not after you finish.","請在開始吃飯前洗手，別等到吃完才洗。",["before","until","during","since"]],
- "until":["直到","The store won't open __ nine, so we have to wait outside.","這家店九點才開門，所以我們得在外面等。",["before","until","during","since"]],
- "during":["在…期間","No one spoke __ the entire movie, from beginning to end.","整部電影從頭到尾都沒有人說話。",["before","until","during","since"]],
- "since":["自從","We have lived here __ we moved to Taipei in 2018.","自從二〇一八年搬到台北後，我們就一直住在這裡。",["before","until","during","since"]],
- "because":["因為","I stayed home __ I had a high fever.","我因為發高燒而待在家裡。",["because","but","or","so"]],
- "but":["但是","I wanted to join the race, __ my doctor told me to rest instead.","我想參加比賽，但醫生叫我休息。",["because","but","or","so"]],
- "or":["否則","Hurry up, __ we'll miss the last train!","快一點，否則我們會錯過末班車！",["because","but","or","so"]],
- "so":["所以","It was too dark to read, __ I turned on the light to see the words.","天色太暗，看不清楚書上的字，所以我開燈好看清楚文字。",["because","but","or","so"]],
- "desert":["沙漠","Camels can travel across the hot, dry __ for days without drinking.","駱駝能在炎熱乾燥的沙漠中走好幾天而不喝水。",["desert","dessert","forest","island"]],
- "dessert":["甜點","After the main course, we had chocolate cake for __.","主餐之後，我們吃了巧克力蛋糕當甜點。",["desert","dessert","forest","island"]],
- "forest":["森林","Hundreds of tall trees grew close together in the __.","森林裡密密麻麻地長著好幾百棵大樹。",["desert","dessert","forest","island"]],
- "island":["島嶼","Taiwan is an __ surrounded by water on all sides.","台灣是一座四面環水的島嶼。",["desert","dessert","forest","island"]],
- "quiet":["安靜的","Please be __. The baby is sleeping, and even a small noise may wake her.","請安靜。寶寶在睡覺，一點聲音都可能吵醒她。",["quiet","quite","quick","quit"]],
- "quite":["相當","The puzzle was __ difficult, but we finally solved it.","這道謎題相當難，但我們終於解開了。",["quiet","quite","quick","quit"]],
- "quick":["迅速的","We had only five minutes, so we took a __ look at the map and left.","我們只有五分鐘，所以很快地看了一下地圖就離開了。",["quiet","quite","quick","quit"]],
- "quit":["停止、戒掉","My uncle decided to __ smoking for his health.","我叔叔為了健康決定戒菸。",["quiet","quite","quick","quit"]],
- "ship":["船","We crossed the ocean on a large __ with over a thousand passengers.","我們搭乘一艘載有一千多名乘客的大船橫渡海洋。",["ship","sheep","shirt","skirt"]],
- "sheep":["綿羊","The farmer cut the wool off each __ in the spring.","農夫在春天替每隻綿羊剪羊毛。",["ship","sheep","shirt","skirt"]],
- "shirt":["襯衫","He wore a tie under the collar of his white __.","他在白襯衫的衣領下繫了條領帶。",["ship","sheep","shirt","skirt"]],
- "skirt":["裙子","She wore a blouse and a long __ that covered her knees.","她穿著女用上衣和一件蓋過膝蓋的長裙。",["ship","sheep","shirt","skirt"]],
- "ant":["螞蟻","A tiny six-legged __ carried a crumb back to its nest under the ground.","一隻有六隻腳的小螞蟻把碎屑搬回地下的巢裡。",["ant","and","bee","butterfly"]],
- "and":["和","Both Amy __ her brother enjoy swimming.","艾美和她弟弟都喜歡游泳。",["ant","and","bee","butterfly"]],
- "bee":["蜜蜂","The __ flew back to the hive to make honey.","蜜蜂飛回蜂巢釀蜜。",["ant","and","bee","butterfly"]],
- "butterfly":["蝴蝶","The caterpillar grew into a beautiful __ with colorful wings.","毛毛蟲變成一隻有著彩色翅膀的美麗蝴蝶。",["ant","and","bee","butterfly"]],
- "knife":["刀子","Use a sharp __ to cut the apple in half.","用一把鋒利的刀子把蘋果切成兩半。",["knife","spoon","fork","plate"]],
- "spoon":["湯匙","I used a __ to scoop up the last bit of soup.","我用湯匙舀起最後一口湯。",["knife","spoon","fork","plate"]],
- "fork":["叉子","The __ I use to eat spaghetti has four long points.","我吃義大利麵用的叉子有四根長尖齒。",["knife","spoon","fork","plate"]],
- "plate":["盤子","Put the sandwiches on a large flat __ in the middle of the table.","把三明治放在桌子中央的大平盤上。",["knife","spoon","fork","plate"]],
- "yesterday":["昨天","Today is Friday, so __ was Thursday.","今天是星期五，所以昨天是星期四。",["yesterday","tomorrow","tonight","today"]],
- "tomorrow":["明天","If today is Monday, __ will be Tuesday.","如果今天是星期一，明天就是星期二。",["yesterday","tomorrow","tonight","today"]],
- "tonight":["今晚","It's noon now. Let's watch the stars at ten __ before we go to bed.","現在是中午。我們今晚十點睡前一起看星星吧。",["yesterday","tomorrow","tonight","today"]],
- "today":["今天","Yesterday was Sunday, so __ is Monday.","昨天是星期日，所以今天是星期一。",["yesterday","tomorrow","tonight","today"]],
- "heavy":["重的","This box weighs fifty kilos. It's too __ for me to lift alone.","這個箱子重五十公斤，太重了，我一個人搬不動。",["heavy","expensive","narrow","deep"]],
- "expensive":["昂貴的","That watch costs more than I earn in a year. It's too __ for me to buy.","那支手錶比我一年的收入還高，太貴了，我買不起。",["heavy","expensive","narrow","deep"]],
- "narrow":["狹窄的","The road is so __ that two cars cannot pass side by side.","這條路窄得無法讓兩輛車並排通過。",["heavy","expensive","narrow","deep"]],
- "deep":["深的","The pool is three meters __, so my feet can't touch the bottom.","游泳池有三公尺深，所以我的腳碰不到池底。",["heavy","expensive","narrow","deep"]],
- "minute":["分鐘","Sixty seconds make one __.","六十秒等於一分鐘。",["minute","hour","week","year"]],
- "hour":["小時","Sixty minutes make one __.","六十分鐘等於一小時。",["minute","hour","week","year"]],
- "week":["星期","I go swimming twice a __, every Monday and Thursday.","我每週游兩次泳，固定在星期一和星期四。",["minute","hour","week","year"]],
- "year":["年","It takes the earth about one __ to travel around the sun.","地球繞太陽一圈大約需要一年。",["minute","hour","week","year"]],
- "north":["北方","On most maps, __ is at the top, opposite south.","大多數地圖的上方是北方，與南方相對。",["north","south","east","west"]],
- "south":["南方","Kaohsiung is far to the __ of Taipei, toward the bottom of the map.","高雄在台北南方很遠的地方，靠近地圖下方。",["north","south","east","west"]],
- "east":["東方","The sun rises in the __ every morning.","太陽每天早晨從東方升起。",["north","south","east","west"]],
- "west":["西方","We faced the __ to watch the sun set over the sea.","我們面向西方，看著太陽落入海中。",["north","south","east","west"]],
- "win":["贏得","Our team hopes to __ first prize in the contest.","我們這一隊希望在比賽中贏得第一名。",["win","lose","fail","beat"]],
- "lose":["弄丟","Keep your ticket in your pocket so you don't __ it on the way.","把票放在口袋裡，路上才不會弄丟。",["win","lose","fail","beat"]],
- "fail":["不及格","You need sixty points to pass. If you get only forty, you will __ the test.","六十分才及格。如果你只考四十分，這次測驗就會不及格。",["win","lose","fail","beat"]],
- "beat":["擊敗","We managed to __ the other team by three points.","我們以三分之差擊敗了對手。",["win","lose","fail","beat"]],
- "weather":["天氣","The __ report says it will rain all day tomorrow.","氣象預報說明天一整天都會下雨。",["weather","whether","wind","snow"]],
- "whether":["是否","I haven't decided __ to go by bus or by train.","我還沒決定要搭公車還是搭火車。",["weather","whether","wind","snow"]],
- "wind":["風","A strong __ blew my hat off my head.","一陣強風吹走了我的帽子。",["weather","whether","wind","snow"]],
- "snow":["雪","The children made a snowman with the fresh white __ on the ground.","孩子們用地上剛落下的白雪堆了一個雪人。",["weather","whether","wind","snow"]],
- "meat":["肉","My brother eats vegetables but no __, not even chicken or beef.","我弟弟吃蔬菜，但不吃肉，連雞肉和牛肉都不吃。",["meat","meet","meal","milk"]],
- "meet":["見面","Let's __ at the school gate at eight and walk to the park together.","我們八點在校門口見面，再一起走去公園吧。",["meat","meet","meal","milk"]],
- "meal":["一餐","Breakfast is usually the first __ of the day.","早餐通常是一天當中的第一餐。",["meat","meet","meal","milk"]],
- "milk":["牛奶","The farmer gets fresh __ from his cows every morning and pours it into bottles.","農夫每天早上擠出新鮮的牛奶，再把牛奶裝進瓶子裡。",["meat","meet","meal","milk"]],
- "flower":["花","A rose is a kind of __ that often smells sweet.","玫瑰是一種常有甜美香氣的花。",["flower","flour","floor","door"]],
- "flour":["麵粉","Mix the wheat __ with water to make dough for bread.","把小麥麵粉和水混合，揉成做麵包的麵團。",["flower","flour","floor","door"]],
- "floor":["地板","I dropped my pencil, and it rolled across the __ under a chair.","我的鉛筆掉了，沿著地板滾到椅子底下。",["flower","flour","floor","door"]],
- "door":["門","Someone is knocking at the front __. Can you let them in?","有人在敲大門，你可以讓對方進來嗎？",["flower","flour","floor","door"]],
- "who":["誰","__ is the girl in the red dress? She's my cousin.","穿紅洋裝的女孩是誰？她是我表妹。",["who","where","when","why"]],
- "where":["在哪裡","__ did you put my glasses? On your desk.","你把我的眼鏡放在哪裡？在你的書桌上。",["who","where","when","why"]],
- "when":["什麼時候","__ will the train arrive? At half past eight.","火車什麼時候到？八點半。",["who","where","when","why"]],
- "why":["為什麼","__ did you leave early? Because I felt sick.","你為什麼提早離開？因為我不舒服。",["who","where","when","why"]],
- "always":["總是","I __ walk to school, even on rainy days. I never go any other way.","我總是走路上學，下雨天也一樣，從沒有例外。",["always","never","sometimes","already"]],
- "never":["從不","I have __ been on a plane. Tomorrow will be my very first flight.","我從沒搭過飛機，明天將是我第一次搭機。",["always","never","sometimes","already"]],
- "sometimes":["有時候","I usually make lunch at home, but I __ eat out, about once a week.","我通常在家做午餐，但有時會外食，大約一週一次。",["always","never","sometimes","already"]],
- "already":["已經","You don't need to buy tickets. I've __ bought them for us.","你不用買票了，我已經幫我們買好了。",["always","never","sometimes","already"]],
- "bread":["麵包","I need two slices of __ to make a sandwich.","我需要兩片麵包來做三明治。",["bread","beard","beach","bridge"]],
- "beard":["鬍鬚","Grandpa has a long white __ growing from his chin.","爺爺的下巴留著長長的白鬍鬚。",["bread","beard","beach","bridge"]],
- "beach":["海灘","We built a sandcastle on the __ beside the sea.","我們在海邊的沙灘上蓋了一座沙堡。",["bread","beard","beach","bridge"]],
- "bridge":["橋","We crossed the river by walking over the __.","我們走過橋，到了河的對岸。",["bread","beard","beach","bridge"]],
- "piece":["一片","May I have one more __ of cake?","我可以再吃一塊蛋糕嗎？",["piece","peace","price","prize"]],
- "peace":["和平","After years of war, the two countries finally made __.","經過多年的戰爭，兩國終於和解了。",["piece","peace","price","prize"]],
- "price":["價格","The __ of these shoes went down from $80 to $50.","這雙鞋的價格從八十元降到五十元。",["piece","peace","price","prize"]],
- "prize":["獎品","She received a gold medal as a __ for winning the race.","她贏得比賽，獲得一面金牌作為獎賞。",["piece","peace","price","prize"]],
- "picnic":["野餐","We packed lunch in a basket and spread a blanket on the grass for a __.","我們把午餐裝進籃子，在草地上鋪好毯子準備野餐。",["picnic","party","race","exam"]],
- "party":["派對","At my birthday __, my friends sang to me as I blew out the candles on my cake.","在我的生日派對上，朋友們唱歌給我聽，我吹熄了蛋糕上的蠟燭。",["picnic","party","race","exam"]],
- "race":["賽跑","The fastest runner crossed the finish line first and won the __.","跑得最快的選手率先越過終點線，贏得了賽跑。",["picnic","party","race","exam"]],
- "exam":["考試","The teacher told us to put down our pens when the final __ ended.","期末考結束時，老師叫我們放下筆。",["picnic","party","race","exam"]],
- "learn":["學會","I want to __ how to swim, so I signed up for lessons.","我想學游泳，所以報名上課了。",["learn","teach","read","write"]],
- "teach":["教導","Could you __ me how to play the guitar? You're such a good player.","你可以教我彈吉他嗎？你彈得真好。",["learn","teach","read","write"]],
- "read":["閱讀","I can __ the words on the sign, even from far away.","即使距離很遠，我也看得懂告示牌上的字。",["learn","teach","read","write"]],
- "write":["書寫","Please __ your name on this blank sheet with a pen.","請用筆把名字寫在這張白紙上。",["learn","teach","read","write"]],
- "early":["提早的","We arrived twenty minutes __, so we had to wait for the doors to open.","我們提早二十分鐘到，只好等著開門。",["early","late","slow","fast"]],
- "late":["遲到的","Class started at eight, but I arrived at eight ten. I was ten minutes __.","八點開始上課，我八點十分才到，遲到了十分鐘。",["early","late","slow","fast"]],
- "slow":["慢的","The old computer is so __ that it takes ten minutes to open a file.","這台舊電腦慢得開一個檔案要花十分鐘。",["early","late","slow","fast"]],
- "fast":["快速的","This train is twice as __ as the old one. It takes only half the time to get there.","這班火車的速度是舊車的兩倍，只要一半的時間就能抵達。",["early","late","slow","fast"]]
-};
-let spellMode=true;
+const CLOZE=window.VOCAB_EXAMPLES;
+const intro=window.INTRO_EXAMPLES;
+let currentExample='';
+const prepChoices={in:'在…裡／年、月',on:'在…上／特定日期',at:'在某個時刻或地點',for:'持續一段時間',since:'自從',during:'在…期間',by:'在…之前／藉由',from:'從',to:'到',with:'和…一起',under:'在…下方',between:'在兩者之間',behind:'在…後面','in front of':'在…前面','next to':'緊鄰','a lot of':'許多',of:'…的',about:'關於',into:'進入',off:'離開',out:'往外'};
+const prepRows=[
+ ['in','on at for','My birthday is __ July.','我的生日在七月。','月份用 in'],
+ ['on','at in for','Our class went to the park __ Monday morning.','我們班星期一早上去了公園。','特定某一天的早上用 on'],
+ ['at','on in for','The game starts __ six thirty.','比賽六點半開始。','確切時刻用 at'],
+ ['in','at on for','We often swim __ the afternoon.','我們經常在下午游泳。','一般的下午用 in'],
+ ['on','at in for','We opened our gifts __ Christmas Day.','我們在聖誕節當天拆禮物。','特定節日當天用 on'],
+ ['in','on at for','My sister was born __ 2011.','我妹妹出生於二〇一一年。','年份用 in'],
+ ['at','on in for','We can see the stars __ night.','我們在夜裡看得見星星。','固定用法 at night'],
+ ['for','since at on','We have lived here __ five years.','我們在這裡住了五年。','一段時間用 for'],
+ ['since','for on at','She has lived here __ 2020.','她從二〇二〇年起就住在這裡。','起始時間用 since'],
+ ['during','since on at','Nobody spoke __ the movie from start to finish.','整部電影從頭到尾都沒有人說話。','在活動期間用 during'],
+ ['on','at in between','The clock is hanging __ the wall.','時鐘掛在牆上。','接觸表面用 on'],
+ ['in','at on between','I put my hand __ my pocket to get my key.','我把手伸進口袋拿鑰匙。','在內部用 in'],
+ ['at','in on for','We agreed to meet __ the bus stop.','我們約好在公車站碰面。','把車站當作集合點用 at'],
+ ['between','at on from','My desk is __ your desk and the window.','我的書桌在你的書桌和窗戶之間。','兩者之間用 between … and …'],
+ ['under','in at on','The cat is hiding __ the bed. I can see its feet below the bed.','貓躲在床底下，我看得到牠的腳。','下方用 under'],
+ ['in front of',['behind','next to','under'],'I am standing __ my brother in line. He is right behind me.','排隊時我站在弟弟前面，他就在我正後方。','前方用 in front of'],
+ ['a lot of','at on from','We had __ rain last night.','昨晚下了很多雨。','a lot of 可以接不可數名詞'],
+ ['by','at on with','Do you usually go to school __ bus?','你通常搭公車上學嗎？','by 加交通工具，不加冠詞'],
+ ['on','in at by','I missed the bus and went to school __ foot.','我錯過公車，走路去上學。','步行用 on foot'],
+ ['with','in on at','I went to the movies __ my friends.','我和朋友一起去看電影。','與人同行用 with']
+];
+function prepQuiz(deck=shuffle([...prepRows]),i=0){
+ clearTimeout(advanceTimer);view='prep';
+ const [key,other,en,zh,reason]=deck[i],options=shuffle([key,...(Array.isArray(other)?other:other.split(' '))]);
+ ROOT.innerHTML=`<section class="quiz-card gap-card"><div class="quiz-inline"><button id="quiz-back" class="button outline">← 返回</button><b>${i+1} / ${deck.length}</b>${progressBarOnly(i,deck.length)}</div>
+ <div class="question-block"><div class="context-example"><div class="example-row"><span>in · on · at</span><button class="listen-btn" id="sound-sentence">🔊 Listen</button></div><p>${esc(en.replace('__','______'))}</p></div></div>
+ <div class="options">${options.map(v=>`<button class="option" data-prep="${v}">${v}</button>`).join('')}</div><div id="answer-box" hidden></div></section>`;
+ const p=pkEl('sound-sentence').closest('.context-example').querySelector('p');
+ pkEl('sound-sentence').onclick=()=>speak(p.textContent.replace('______',' ... '));
+ pkEl('quiz-back').onclick=()=>startPractice('cloze');
+ const buttons=[...ROOT.querySelectorAll('[data-prep]')];
+ for(const b of buttons)b.onclick=()=>{
+  b.disabled=true;
+  if(b.dataset.prep!==key){b.classList.add('wrong');return}
+  b.classList.add('correct');
+  p.textContent=en.replace('__',key);
+  revealTranslation(p,zh);
+  for(const x of buttons){x.disabled=true;const t=document.createElement('small');t.textContent=prepChoices[x.dataset.prep];x.append(t)}
+  const panel=pkEl('answer-box');panel.hidden=false;panel.className='answer-panel';
+  panel.innerHTML=`<span>${esc(reason)}</span><button class="button" id="quiz-next">${i+1<deck.length?'下一題 →':'回克漏字'}</button>`;
+  ROOT.querySelector('.progress-track>div').style.width=(i+1)/deck.length*100+'%';
+  pkEl('quiz-next').onclick=()=>i+1<deck.length?prepQuiz(deck,i+1):startPractice('cloze')
+ }
+}
+function revealTranslation(p,zh){
+ const line=document.createElement('div');line.className='sentence-zh';line.textContent=zh;p.after(line)
+}
+function showSentence(template,word,hide=false){
+ return template.replace('__',hide?'______':word).replace(/\.\.$/,'.').replace(/^[a-z]/,c=>c.toUpperCase())
+}
+// A shuffle seed and cursor replace the old list of remaining IDs in the cloud.
+function nextCloze(previous){
+ const ids=Object.keys(CLOZE);
+ let {seed,cursor}=previous||{};
+ if(!Number.isInteger(seed)||!Number.isInteger(cursor)||cursor<0||cursor>=ids.length){
+  seed=crypto.getRandomValues(new Uint32Array(1))[0];cursor=0
+ }
+ let x=seed;
+ for(let i=ids.length-1;i>0;i--){
+  x=(Math.imul(x,1664525)+1013904223)>>>0;
+  const j=Math.floor(x/4294967296*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]
+ }
+ const plan=ids.slice(cursor,cursor+10);
+ return {plan,seed,cursor:cursor+plan.length}
+}
 function startPractice(mode,fromToday=false){leaveGame();
  clearTimeout(advanceTimer);
 
  if(!PRACTICE_MODES.includes(mode))return;
- if(fromToday)spellMode=true;
+
  if(!S.practiceSessions)S.practiceSessions={};
  currentPracticeMode=mode;
  const previous=S.practiceSessions[mode];
@@ -687,10 +634,9 @@ function startPractice(mode,fromToday=false){leaveGame();
  if(previous&&!previous.finished&&previous.queue?.length&&compatible&&(!useToday||(previous.fromTask&&previous.day===today()))){renderQuiz(true);return;}
  let plan;
  if(mode==='cloze'){
-  const ids=Object.keys(CLOZE),remaining=previous?.remainingIds?.filter(id=>Object.prototype.hasOwnProperty.call(CLOZE,id));
-  const deck=remaining?.length?remaining:shuffle(ids);
-  plan=deck.splice(0,10);
-  S.practiceSessions[mode]={remainingIds:deck};
+  const next=nextCloze(previous);
+  plan=next.plan;
+  S.practiceSessions[mode]={seed:next.seed,cursor:next.cursor};
  }else if(useToday)plan=shuffle([...sessionToday().plan]);
  else{
   const learned=shuffle(WORDS.filter(w=>everLearned(w))).slice(0,10).map(w=>w.id);
@@ -710,10 +656,12 @@ function showExtraFinished(d){
 }
 function questionMode(w,day){
  if(day?.kind!=='practice')return 'e2c';
- return day.mode==='cloze'?'cloze':day.mode==='c2e'?(spellMode?'spell':'c2e'):'e2c';
+ return day.mode==='cloze'?'cloze':day.mode==='c2e'?'c2e':'e2c';
 }
 function shuffle(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
-function sentenceFor(w,hide=false){const out=w.sentence.replace('{word}',hide?'______':w.word);return out.replace(/^[a-z]/,c=>c.toUpperCase());}
+function sentenceFor(w,hide=false){
+ return showSentence(intro[w.id]||CLOZE[w.id][1],w.word,hide)
+}
 function cnMain(w){return w.chinese.split(/[／；/]/)[0].trim();}
 const nearSets=[
  'ant bee fly mosquito butterfly spider beetle','difficult easy simple hard complicated impossible important possible','beautiful lovely pretty handsome ugly cute','fast slow quick rapid late early','big little small tall large short long high low deep wide narrow','picnic camp barbecue trip hike outing','breakfast dinner lunch meal snack supper','spring summer autumn winter','kitchen bedroom bathroom living-room dining-room','apple orange banana peach pear grape pineapple','red blue orange pink yellow green black purple','bike car bus train airplane taxi truck','cat dog rabbit mouse hamster','doctor nurse dentist patient','read write spell speak listen learn study','carry bring take send fetch','borrow lend rent spend','left right straight north south east west','rain snow sun fog cloud wind','buy sell pay cost spend','before after between during','look watch see hear','shirt skirt coat dress pants shorts','arm leg head hand foot shoulder knee','hungry thirsty sleepy tired','school classroom library gym playground','fork knife spoon plate bowl cup','milk juice tea coffee water','ship boat plane train','angry happy sad nervous excited afraid','tomorrow yesterday today tonight','minute hour week month year','mother father brother sister cousin uncle aunt'
@@ -770,23 +718,78 @@ function distractors(w,mode){
  if(chosen.length<3)for(const x of WORDS){if(!conflicts(w,x)&&chosen.every(y=>!conflicts(x,y)))chosen.push(x);if(chosen.length===3)break}
  return chosen
 }
+// Score all three English alternatives by spelling, including swapped letters.
+const nearCache=new Map();
+function visualOptions(w){
+ if(!nearCache.has(w.id)){
+  const word=cleanWord(w),pair=twins.filter(p=>p.includes(word)).flat();
+  const rank=[];
+  for(const x of WORDS){
+   if(conflicts(w,x))continue;
+   const n=cleanWord(x),diff=Math.abs(n.length-word.length);
+   if(diff>Math.max(3,Math.ceil(word.length*.55))&&!pair.includes(n))continue;
+   const d=distance(word,n),len=Math.max(word.length,n.length);
+   let common=0;
+   for(let i=0;i<word.length-1;i++)if(n.includes(word.slice(i,i+2)))common++;
+   const score=(pair.includes(n)?200:0)+100*(1-d/len)+22*common/Math.max(1,word.length-1)+(word[0]===n[0]?8:0)+(word.at(-1)===n.at(-1)?6:0)-diff*5;
+   rank.push({x,score})
+  }
+  nearCache.set(w.id,rank.sort((a,b)=>b.score-a.score).slice(0,32))
+ }
+ const list=nearCache.get(w.id),chosen=[];
+ while(chosen.length<3){
+  const valid=list.filter(v=>chosen.every(y=>!conflicts(y,v.x)));
+  if(!valid.length)break;
+  const band=valid.filter(v=>v.score>=valid[0].score-4).slice(0,7);
+  chosen.push(band[Math.floor(Math.random()*band.length)].x)
+ }
+ return chosen
+}
+const contrastWords={
+ noun:'already almost always away abroad again recently nearly perhaps seldom soon suddenly usually very quite often quickly finally especially probably never yesterday really slowly together outside ever however instead now here actually ahead also sometimes twice anywhere altogether aloud hardly maybe',
+ verb:'careful beautiful famous popular simple honest hungry smart delicious safe important easy busy heavy common healthy worried helpful possible strange expensive angry useful lazy sleepy afraid happy ready dangerous afraid difficult small tall wide serious special successful comfortable curious foolish generous humorous nervous personal peaceful wonderful selfish talkative',
+ adjective:'between during beside until through since along into around within without against across above below toward from behind upon among before after',
+ other:'umbrella milk angry doctor bedroom museum elephant airport triangle window hungry morning shirt guitar sandwich station afraid farmer island ticket hospital slowly already delicious suddenly garden library dinner train kitchen'
+};
+const buckets=Object.fromEntries(Object.entries(contrastWords).map(([key,str])=>[key,new Set(str.split(' '))]));
+function clozeOptions(w,gap){
+ if(gap[3])return gap[3].map(id=>WORDS_BY_ID.get(id));
+ const s=gap[1],p=features(w).pos;
+ const type=p.includes('n')||/\b(a|an|the|my|this|our|your|his|her|their|its) __(?:[?.!]| (?:is|was|has|can|will|of|with|in|on|under|at|from)\b)/i.test(s)?'noun':
+  p.includes('v')||/\b(can|to|will|please|should|must|did|not) __/i.test(s)?'verb':
+  p.includes('adj')||/的$/.test(cnMain(w))?'adjective':!p.length&&/^(The|A|An|My|Our|Your|His|Her) __ /i.test(s)?'noun':'other';
+ const block=new Set(s.toLowerCase().match(/[a-z]+/g)||[]);
+ const candidates=WORDS.filter(x=>{
+  if(block.has(x.id)||conflicts(w,x))return false;
+  // Mix in visually similar words of other grammatical classes.
+  if(type==='noun'&&/^(adv|adj)\.$/.test(x.speech)&&/(ly|ous|ful|less|able|ish|ive)$/.test(x.id))return true;
+  if(type==='verb'&&x.speech==='n.'&&/(tion|ity|ment|ness|er|or)$/.test(x.id))return true;
+  return buckets[type].has(x.id)
+ });
+ const target=cleanWord(w);
+ const rank=shuffle(candidates).map(x=>({x,d:distance(target,x.id)-Number(target[0]===x.id[0])})).sort((a,b)=>a.d-b.d);
+ const out=[w];
+ for(const {x} of rank){if(out.every(y=>!conflicts(x,y)))out.push(x);if(out.length===4)break}
+ return out
+}
 function renderQuiz(isExtra=false){view=isExtra?'extra-quiz':'quiz';clearTimeout(advanceTimer);advanceTimer=null;document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',isExtra&&activeExtraSession()?.kind==='practice'?b.dataset.practice===activeExtraSession().mode:b.dataset.view==='home'));
  const d=isExtra?activeExtraSession():sessionToday();if(!d)return showView('home');if(d.queue.length===0){if(isExtra){finishExtra(d);showExtraFinished(d);}else{finishDay(d);showFinished(d);}return;}
  const id=d.queue[0],w=WORDS_BY_ID.get(id);if(!w){d.queue.shift();persist();return renderQuiz(isExtra);}
  activeWordId=id;activeMode=questionMode(w,d);answered=false;const mode=activeMode;
- const gap=mode==='cloze'?CLOZE[w.id]:null;const choices=gap?shuffle(gap[3].map(id=>WORDS_BY_ID.get(id))):mode==='spell'?[]:shuffle([w,...distractors(w,mode)]);let question='';
- if(!gap)question=mode==='e2c'?w.word:w.chinese;
- const example=gap?gap[1].replace('__','______'):sentenceFor(w,mode!=='e2c');
- ROOT.innerHTML=`<section class="quiz-card ${gap?'gap-card':''}"><div class="quiz-inline"><button id="quiz-back" class="button outline">← 返回</button><b>${d.passed.length} / ${d.goal}</b>${progressBarOnly(d.passed.length,d.goal)}</div>
- <div class="question-block"><div class="quiz-prompt">${mode==='e2c'?'英翻中':gap?'':`中翻英 · 選練 <button type="button" class="listen-btn" id="swap-mode">${spellMode?'改用選字':'改用拼寫'}</button>`}</div>
- <div class="word-row"><div class="quiz-word">${esc(question)}</div><button id="sound-btn" type="button" class="listen-btn" ${mode!=='e2c'?'hidden':''} aria-label="朗讀單字">🔊 聽單字</button></div>
- <div class="context-example"><div class="example-row"><span class="example-mark">例句</span><button id="sound-sentence" type="button" class="listen-btn" aria-label="朗讀情境例句">🔊 聽例句</button></div><p>${esc(example)}</p></div></div>${mode==='spell'?'<form id="spell-form" class="spell-form"><input id="spell-input" type="text" aria-label="輸入英文拼寫" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="輸入英文" required maxlength="50"><button class="button" type="submit">確認</button></form>':`<div id="options" class="options">${choices.map(option=>`<button class="option" data-opt="${esc(option.id)}">${esc(mode==='e2c'?option.chinese:option.word)}</button>`).join('')}</div>`}<div id="answer-box" hidden></div><div class="quiz-bottom"><button id="quiz-next" class="button" hidden>下一題 →</button></div></section>`;
+ const gap=mode==='cloze'?CLOZE[w.id]:null;const choices=shuffle(gap?clozeOptions(w,gap):[w,...(mode==='c2e'?visualOptions(w):distractors(w,mode))]);
+ const question=gap?'':mode==='e2c'?w.word:w.chinese;
+ const prior=profile(w);
+ const familiar=prior?.stage>=2&&prior.lastSuccess!==today()&&!d.fails[w.id];
+ currentExample=gap||familiar?CLOZE[w.id][1]:intro[w.id]||CLOZE[w.id][1];
+ const example=showSentence(currentExample,w.word,mode!=='e2c');
+ ROOT.innerHTML=`<section class="quiz-card ${gap?'gap-card':''}"><div class="quiz-inline"><button id="quiz-back" class="button outline">← 返回</button><b>${d.passed.length} / ${d.goal}</b>${progressBarOnly(d.passed.length,d.goal)}${gap?'<button class="listen-btn" id="prep">in · on · at</button>':''}</div>
+ <div class="question-block"><div class="quiz-prompt">${mode==='e2c'?'英翻中':gap?'':'中翻英 · 選練'}</div>
+ <div class="word-row"><div class="quiz-word ${question.length>9?"long-term":""}">${esc(question)}</div><button id="sound-btn" type="button" class="listen-btn" ${mode!=='e2c'?'hidden':''} aria-label="朗讀單字">🔊 聽單字</button></div>
+ <div class="context-example"><div class="example-row"><span class="example-mark">例句</span><button id="sound-sentence" type="button" class="listen-btn" aria-label="朗讀情境例句">🔊 聽例句</button></div><p>${esc(example)}</p></div></div><div id="options" class="options">${choices.map(option=>`<button class="option" data-opt="${esc(option.id)}">${esc(mode==='e2c'?option.chinese:option.word)}</button>`).join('')}</div><div id="answer-box" hidden></div><div class="quiz-bottom"><button id="quiz-next" class="button" hidden>下一題 →</button></div></section>`;
  ROOT.querySelector('#quiz-back').onclick=()=>showView('home');ROOT.querySelector('#sound-btn').onclick=()=>speak(w.word);ROOT.querySelector('#sound-sentence').onclick=()=>speak(ROOT.querySelector('.context-example p').textContent.replace(/_{3,}/g,' ... '));
- if(gap){ROOT.querySelector('.word-row').hidden=true;ROOT.querySelector('.example-mark').textContent='Fill in the blank';ROOT.querySelector('#sound-sentence').textContent='🔊 Listen'}
- const swap=ROOT.querySelector('#swap-mode');if(swap)swap.onclick=()=>{if(!answered){spellMode=!spellMode;renderQuiz(true)}};
+ if(gap){pkEl('prep').onclick=()=>prepQuiz();ROOT.querySelector('.word-row').hidden=true;ROOT.querySelector('.example-mark').textContent='Fill in the blank';ROOT.querySelector('#sound-sentence').textContent='🔊 Listen'}
 
  ROOT.querySelectorAll('[data-opt]').forEach(b=>b.addEventListener('click',()=>answer(b.dataset.opt)));
- if(mode==='spell'){ROOT.querySelector('#spell-form').onsubmit=e=>{e.preventDefault();answer(ROOT.querySelector('#spell-input').value);};if(!matchMedia('(pointer:coarse)').matches)ROOT.querySelector('#spell-input').focus({preventScroll:true});}
  ROOT.querySelector('#quiz-next').onclick=()=>{clearTimeout(advanceTimer);if(d.finished){isExtra?showExtraFinished(d):showFinished(d);}else renderQuiz(isExtra);};
 }
 function progressBarOnly(done,total){return `<div class="progress-track" style="flex:1"><div style="width:${Math.round(done/total*100)}%"></div></div>`;}
@@ -805,8 +808,7 @@ function updateLearning(word,correct,failedBefore){const old=S.progress[word.id]
  }
  S.progress[word.id]={...old,stage:nextStage,nextDue:addDays(today(),days),successDays,lastSuccess:correct?today():old.lastSuccess,lastAttempt:today(),entryUpdatedAt:new Date().toISOString()};}
 function answer(chosenId){const isExtra=view==='extra-quiz',d=isExtra?activeExtraSession():sessionToday();if(!d||answered)return;const w=WORDS_BY_ID.get(activeWordId);if(!w)return;
- const normalize=s=>String(s||'').trim().toLocaleLowerCase().replace(/\s+/g,' ');
- const right=activeMode==='spell'?[w.word,...w.aliases].some(alias=>normalize(alias)===normalize(chosenId)):chosenId===w.id;
+ const right=chosenId===w.id;
  const gap=activeMode==='cloze'?CLOZE[w.id]:null;
  if(gap&&!right){
   const btn=[...ROOT.querySelectorAll('[data-opt]')].find(b=>b.dataset.opt===chosenId);
@@ -815,17 +817,16 @@ function answer(chosenId){const isExtra=view==='extra-quiz',d=isExtra?activeExtr
   if(!d.fails[w.id])recordMiss(w.id);
   d.fails[w.id]=(d.fails[w.id]||0)+1;persist();return
  }
- if(ROOT.querySelector('#swap-mode'))ROOT.querySelector('#swap-mode').disabled=true;
  answered=true;lastCorrect=right;if(!right)recordMiss(w.id);
  ROOT.querySelectorAll('[data-opt]').forEach(b=>{b.disabled=true;if(b.dataset.opt===w.id)b.classList.add('correct');if(b.dataset.opt===chosenId&&!right)b.classList.add('wrong');});
- if(activeMode==='spell'){const input=ROOT.querySelector('#spell-input');input.disabled=true;ROOT.querySelector('#spell-form button').disabled=true;input.classList.add(right?'correct-input':'wrong-input');}
  if(right){const hadMistake=!!d.fails[w.id];if(d.kind!=='practice')updateLearning(w,true,hadMistake);d.passed.push(w.id);d.queue.shift();}
  else{if(d.kind!=='practice')updateLearning(w,false,false);d.fails[w.id]=(d.fails[w.id]||0)+1;d.queue.shift();d.queue.splice(Math.min(2,d.queue.length),0,w.id);}
  persist();
  const panel=ROOT.querySelector('#answer-box');panel.hidden=false;panel.className='answer-panel';
- ROOT.querySelector('.context-example p').textContent=gap?gap[1].replace('__',w.word).replace(/^[a-z]/,c=>c.toUpperCase()):sentenceFor(w);
+ const exampleLine=ROOT.querySelector('.context-example p');
+ exampleLine.textContent=showSentence(currentExample,w.word);
  if(gap){
-  panel.innerHTML='<p>'+esc(gap[2])+'</p>';
+  revealTranslation(exampleLine,gap[2]);
   ROOT.querySelectorAll('[data-opt]').forEach(btn=>{const tr=document.createElement('small');tr.textContent=CLOZE[btn.dataset.opt][0];btn.append(tr)});
  }else if(right){panel.innerHTML='<b>✓ 答對了！</b>';}else{
   panel.innerHTML=`<p><strong>${esc(w.word)}</strong> · ${esc(w.chinese)}</p>`;
@@ -1109,7 +1110,7 @@ async function startTeacher(){
  }catch{status.textContent='無法連線，請檢查網路後重整。'}
 }
 
-async function init(){if(location.pathname.endsWith('/teacher.html'))return startTeacher();bindGlobalUI();try{await prepareClass();WORDS=await loadWordsData();const andWord=WORDS.find(x=>x.id==="and");if(andWord?.chinese==="和；而且")andWord.chinese="和；以及；而且";if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005)throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+async function init(){if(location.pathname.endsWith('/teacher.html'))return startTeacher();bindGlobalUI();try{await prepareClass();WORDS=await loadWordsData();const andWord=WORDS.find(x=>x.id==="and");if(andWord?.chinese==="和；而且")andWord.chinese="和；以及；而且";if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005||WORDS.some(w=>!CLOZE?.[w.id]?.[2]))throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
  }catch(e){ROOT.innerHTML=`<section class="panel"><h2>字庫載入失敗</h2><p>${esc(e.message)}</p><p>請確認 <code>index.html</code>、<code>app.js</code>、<code>styles.css</code>、<code>word-data-full.json</code> 與 <code>word-data-full.js</code> 都在同一個資料夾。</p><p>若放到網站伺服器（例如 GitHub Pages）可讀取 JSON；若是直接雙擊本機 HTML，系統會改用內建字庫。</p></section>`;console.error(e);}}
 window.__VOCAB_TEST__={today,dateTaipei,addDays,diffDays,getWords:()=>WORDS,getState:()=>S,makePlan:startPlan,lightMetrics,groupOf,go:showView,mergeStates,installApp,startPractice,startExtra,questionMode};
 init();

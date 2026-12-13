@@ -726,3 +726,41 @@ body .app-shell{min-height:0}
 }
 .toast{pointer-events:none}
 #digits{padding-block:.45cqh}
+
+/* 5.4 — reserve the upper half for the prompt, keep the answer grid compact. */
+#view-root .quiz-card{grid-template-rows:auto minmax(min-content,1fr) minmax(min-content,32%) auto;gap:clamp(8px,1.45vh,16px)}
+#view-root .quiz-card .question-block{align-self:center;display:grid;gap:clamp(8px,2.1vh,24px);min-width:0}
+#view-root .quiz-card .quiz-word{font-size:clamp(38px,6.8vmin,66px);line-height:1.13;letter-spacing:-.02em;word-break:normal}
+#view-root .quiz-card .quiz-prompt{font-weight:700;font-size:clamp(13px,2vmin,18px);margin:0}
+#view-root .quiz-card .context-example{margin:0;padding:clamp(10px,2.2vmin,22px)}
+#view-root .quiz-card .context-example p{font-size:clamp(20px,3.1vmin,29px);line-height:1.35;margin-top:8px;overflow-wrap:anywhere}
+#view-root .gap-card .context-example p{font-size:clamp(23px,3.5vmin,34px)}
+#view-root .sentence-zh{font-size:clamp(17px,2.5vmin,24px);font-weight:600;color:#755b38;line-height:1.45;margin-top:10px}
+#view-root .quiz-card .option{padding:6px 8px;min-height:46px;font-size:clamp(17px,2.65vmin,23px);line-height:1.2}
+#view-root .quiz-card .options{gap:8px;align-self:stretch;min-width:0}
+#view-root .quiz-card.gap-card .answer-panel{background:none;padding:0;margin:0;justify-content:flex-end;gap:12px;font-weight:700}
+#view-root .quiz-card.gap-card .answer-panel span{margin-right:auto}
+#view-root .quiz-card .answer-panel #quiz-next{max-width:none;min-width:108px}
+#view-root .gap-card .quiz-prompt:empty{display:none}
+#view-root .quiz-card #prep{font-weight:750;white-space:nowrap;padding:6px 10px}
+#view-root .quiz-card .quiz-word.long-term{font-size:clamp(29px,5vmin,49px)}
+@media(max-width:480px){
+ #view-root .quiz-card .word-row{flex-wrap:wrap;gap:6px}
+ #view-root .quiz-card .word-row .listen-btn{margin-left:auto}
+ #view-root .quiz-card .quiz-word{font-size:clamp(37px,10.8vw,50px)}
+ #view-root .quiz-card .quiz-word.long-term{font-size:clamp(27px,7.6vw,37px)}
+ #view-root .gap-card .quiz-inline{gap:6px}
+ #view-root .quiz-card #quiz-back{padding:6px 9px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #view-root .quiz-card{grid-template-columns:1.35fr 1fr;grid-template-rows:auto 1fr auto;gap:6px 12px}
+ #view-root .quiz-card .options{align-self:center;height:max(55%,116px);align-content:center}
+ #view-root .quiz-card .question-block{gap:5px}
+ #view-root .quiz-card .quiz-word{font-size:32px}
+ #view-root .quiz-card .quiz-word.long-term{font-size:25px}
+ #view-root .quiz-card .context-example{padding:7px 10px}
+ #view-root .quiz-card .context-example p{font-size:18px;margin:3px 0}
+ #view-root .sentence-zh{font-size:15px;margin-top:4px}
+ #view-root .quiz-card .option{font-size:16px;padding:5px}
+ #view-root .quiz-card .quiz-prompt{display:none}
+}
