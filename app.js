@@ -145,20 +145,33 @@ const notes=[
  "又一起練完了六十天。這份耐心，值得你為自己拍拍手。"
 ];
 let classNames={},classId='';
-async function prepareClass(){
- const fromLink=new URLSearchParams(location.hash.slice(1)).get('class');
- const token=fromLink||localStorage.getItem('eng5:class');
- if(!token)return;
+function classFromLink(value){
+ const match=value.match(/#class=([A-Za-z0-9_-]+)(?=$|[&\s])/);
+ return match?.[1]||''
+}
+async function prepareClass(pasted){
  try{
+  const fromLink=classFromLink(pasted??location.hash);
+  const token=fromLink||(pasted?'':localStorage.getItem('eng5:class'));
+  if(!token)return false;
   const buf=Uint8Array.from(atob('xXzWsSw38xvruCuWYq+8tInnlS900F8geRLrW+KttZSCOQIvqgAMcKD3acmUFrhMe3tJlBF1SrTEknJ1SbBheNQ+a740WFnzJLKb/3zdbASmxfDBX6bEja2WtBbjVVbd1JxKTgIusUmzuSJuvKSKpd7KyGTvotPA+rADAbSwjQO1kAaQtnO7Q7ttiM2ns+9J840ZKpOFVJa3TO+NvezaRv4dyjPWbztMXxZeXpqXyfzY7/gJ8cyk0S2Ms01bIijCN2ruSmvI5mLpFJpISkZh1W9p3WmUNnkDuvK7lFcbBj14yazc3wYxwSAhAMZKYl6+pp6SwDpPZgmbciaZ7AB3eFJ2uYEmiIPDJ+cziJEklXrXpV7qggJP6Ist1Ay0n0LMb6GibsLIrNXEZbkETKOQ2q8maN9FWFxlzhkvrJLHXrNFrQ+TCCrJyaD1swMn4xKORU+PIRE6DDTsSeNYHQWG3G8Goe+AXneW1AIMbg/8z6AeIyv99XN8ZPy4dNlQkm9DiGSYq9IEa6YRfQBac942N3z/nOwo8Y+URm/VYcZjZOZNUhfcKKgKsMk/'),ch=>ch.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)),'AES-GCM',false,['decrypt']);
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
   classNames=JSON.parse(new TextDecoder().decode(plain));
   classId=await hash('class:'+token);
   localStorage.setItem('eng5:class',token);
-  if(fromLink)history.replaceState(null,'',location.pathname+location.search);
- }catch{notify('班級連結無法辨識，請重新開啟老師的連結')}
+  if(fromLink&&!pasted)history.replaceState(null,'',location.pathname+location.search);
+  return true
+ }catch{if(!pasted)notify('無法載入班級，請貼上完整的班級連結');return false}
 }
+window.addEventListener('hashchange',async()=>{
+ if(student||guest||!classFromLink(location.hash))return;
+ if(await prepareClass()){
+  const form=pkEl('bind');
+  form?.querySelector('.class-access')?.remove();
+  if(form)form.querySelector('#msg').textContent='已加入班級，請輸入座號'
+ }
+});
 function attendance(...states){
  return [...new Set(states.flatMap(s=>Array.isArray(s?.logins)?s.logins:[]).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)))].sort()
 }
@@ -193,7 +206,7 @@ function guestNotice(){
 }
 function seatForm(){
  if(guest)return guestNotice();
- return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button><small id="msg" role="status">${classId?'':'學生請用班級連結'}</small></form>`
+ return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button>${classId?'':`<details class="class-access"><summary>首次使用？貼上班級連結</summary><div><input type="password" id="class-link" aria-label="完整班級連結" placeholder="貼上老師的完整網址" autocomplete="off" spellcheck="false"><button class="button outline" id="join-class" type="button">加入班級</button></div></details>`}<small id="msg" role="status" aria-live="polite"></small></form>`
 }
 let student=null, backend, busy=false;
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
@@ -286,13 +299,32 @@ function accountEvents(){
    clearTimeout(syncTimer);student=null;localKey='vocab-daily-v3:guest';S=loadLocal(localKey);showView('account')
   };return
  }
+ const join=pkEl('join-class');
+ async function enroll(form){
+  const field=form.querySelector('#class-link'),msg=form.querySelector('#msg');
+  if(!field)return !!classId;
+  form.querySelector('.class-access').open=true;
+  if(!field.value.trim()){msg.textContent='首次登入請貼上班級網址，這個瀏覽器只需設定一次。';field.focus();return false}
+  const ok=await prepareClass(field.value.trim());
+  field.value='';
+  if(!ok){msg.textContent='未能加入，請確認網址含有 #class= 後面的完整內容。';field.focus();return false}
+  form.querySelector('.class-access').remove();
+  msg.textContent='已加入班級，請輸入座號。';
+  return true
+ }
+ if(join)join.onclick=async()=>{
+  if(busy)return;
+  const form=join.form;
+  busy=true;
+  try{if(await enroll(form))form.querySelector('#seat').focus()}finally{busy=false}
+ };
  ROOT.querySelector('#bind').onsubmit=async e=>{
   e.preventDefault();if(busy)return;
-  const form=e.target,input=form.querySelector('#seat').value.trim(),seat=input==='00'?'00':Number(input),msg=form.querySelector('#msg'),btn=form.querySelector('button');
+  const form=e.target,input=form.querySelector('#seat').value.normalize('NFKC').trim(),seat=input==='00'?'00':Number(input),msg=form.querySelector('#msg'),btn=form.querySelector('button');
   if(!/^[0-9]{1,2}$/.test(input)||(seat!=='00'&&!seats.includes(seat))){msg.textContent='班上沒有這個座號，請再確認。';return}
   busy=true;btn.disabled=true;msg.textContent='正在同步…';
   try{
-   if(seat!=='00'&&!classId){msg.textContent='請先開啟老師的班級連結。';return}
+   if(seat!=='00'&&!classId&&!await enroll(form))return;
    const key=await studyKey(seat,classId);
    const name=seat==='00'?'eng5:test:00':'eng5:seat:'+classId+':'+seat;
    let next=loadLocal(name),online=false;

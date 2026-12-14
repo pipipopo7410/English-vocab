@@ -782,3 +782,9 @@ body .app-shell{min-height:0}
 #view-root #gap-stats{display:block!important;white-space:pre-line;line-height:1.4;font-size:clamp(13px,2vmin,18px);color:#6b522c;letter-spacing:0}
 #view-root .gap-total{font-weight:700;color:#265682}
 #view-root #gap-retry{margin-top:12px}
+.class-access{width:100%;min-width:0;color:#245d8a;font-size:14px}
+.class-access summary{cursor:pointer;font-weight:700;padding:5px}
+.class-access>div{display:flex;gap:8px;margin:4px 0}
+#view-root .seatbar #class-link{width:0;min-width:0;flex:1;padding:8px;text-align:left;font-size:16px;letter-spacing:normal}
+#view-root .seatbar #join-class{flex:0 0 auto}
+#view-root .seatbar #msg:not(:empty){width:100%;line-height:1.5;color:#794317}
