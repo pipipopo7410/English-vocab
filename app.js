@@ -400,9 +400,9 @@ function leaveGame(){
 }
 function lobby(){
  leaveGame();const n=weakWords().length;
- ROOT.innerHTML=`<section class="panel duel"><small>90 秒　／　100 HP</small><h1>單字 PK</h1><p>好友房由房主選題，隨機配對限同模式。</p>
+ ROOT.innerHTML=`<section class="panel duel"><small>90 秒　／　100 HP</small><h1>單字 PK</h1><p>好友房由房主選題。</p>
  <label>題庫　<select id="pool"><option value="all">相同單字</option><option value="mine" ${n?'':'disabled'}>各自弱字（${n}）</option></select></label>
- <div class="actions"><button class="button" id="create">開好友房</button><button class="button secondary" id="random">隨機配對</button><button class="button outline" id="bot">電腦陪練</button></div>
+ <div class="actions"><button class="button" id="create">開好友房</button><button class="button outline" id="bot">電腦陪練</button></div>
  <form id="join" class="actions"><input id="room" placeholder="6 位房號" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button class="button">加入房間</button></form>
  <p id="pool-info"></p></section>`;
  const describe=()=>{
@@ -412,11 +412,11 @@ function lobby(){
  };
  pkEl('pool').onchange=describe;pkEl('room').oninput=describe;describe();
  if(guest){
-  pkEl('create').remove();pkEl('random').remove();
+  pkEl('create').remove();
   pkEl('join').outerHTML='<p>登入可雙人對戰</p>';
   pkEl('bot').onclick=()=>begin('bot');return
  }
- for(const kind of ['create','random','bot'])pkEl(kind).onclick=()=>begin(kind);
+ for(const kind of ['create','bot'])pkEl(kind).onclick=()=>begin(kind);
  pkEl('join').onsubmit=e=>{e.preventDefault();begin('join',pkEl('room').value)};
 }
 function result(title,g){
@@ -440,13 +440,6 @@ async function begin(kind,code){
  g.expiry=setTimeout(()=>result('等候逾時，請重新配對',g),120000);
  try{
   const f=g.f=await connect();if(game!==g)return;
-  const now=()=>Date.now()+f.offset;
-  const queue=f.ref('queue/'+f.uid);
-  if(kind==='random'){
-   const list=(await f.get(f.ref('queue'))).val()||{};
-   code=shuffle(Object.entries(list).filter(([uid,q])=>uid!==f.uid&&weakRoom(q.code)===weak&&now()-q.time<110000))[0]?.[1].code;
-  }
-  if(game!==g)return;
   const host=!code;
   code=code||String(100000+2*(crypto.getRandomValues(new Uint32Array(1))[0]%450000)+Number(weak));
   g.code=code;
@@ -456,14 +449,7 @@ async function begin(kind,code){
    await f.set(room,{host:f.uid,time:f.serverTimestamp()});
    if(game!==g){await f.remove(room);return}
    g.clean=()=>f.remove(room).catch(()=>{});
-   pkEl('waiting').textContent=(weak?'各自弱字':'相同單字')+' · '+(kind==='random'?'等待同學配對…':'請同學輸入房號 '+code);
-   if(kind==='random'){
-    await f.onDisconnect(queue).remove();
-    if(game!==g)return;
-    await f.set(queue,{code,time:f.serverTimestamp()});
-    if(game!==g){f.remove(queue);return}
-    g.clean=()=>{f.remove(queue).catch(()=>{});f.remove(room).catch(()=>{})};
-   }
+   pkEl('waiting').textContent=(weak?'各自弱字':'相同單字')+' · '+'請同學輸入房號 '+code;
   }else{
    await f.set(f.ref(path+'/peer'),{id:f.uid,start:f.serverTimestamp()});
    if(game!==g)return;
@@ -473,7 +459,6 @@ async function begin(kind,code){
    const r=s.val();if(!r)return result('房間已關閉',g);
    if(!r.peer)return;
    if(!g.started){
-    if(host&&kind==='random')f.remove(queue).catch(()=>{});
     g.clean=()=>{if(host)setTimeout(()=>f.remove(room).catch(()=>{}),15000)};
     fight(g,r.peer.start+3000);
    }
@@ -1047,7 +1032,7 @@ function renderCalendar(){
   return `<section class="month-card"><h3>${month} 月 <small>${year}</small></h3><div class="dates">${[...'一二三四五六日'].map(x=>'<b>'+x+'</b>').join('')}${cells}</div></section>`
  }).join('');
  const pace=S.settings.goal===15?'彈性新字':'每日 '+S.settings.goal+' 新字';
- ROOT.innerHTML=`<section class="semester"><div class="timebox"><strong>會考倒數</strong><div id="digits" role="timer" aria-live="off" aria-label="倒數至台灣時間 2027 年 5 月 15 日零時"><b>000</b>天 <b>00</b>時 <b>00</b>分 <b>00.0</b>秒</div></div>
+ ROOT.innerHTML=`<section class="semester"><div class="timebox"><strong>會考倒數</strong><div id="digits" role="timer" aria-live="off" aria-label="倒數至台灣時間 2027 年 5 月 15 日零時"><b>000</b>天 <b>00</b>時 <b>00</b>分 <b>00</b>秒<b>0</b></div></div>
  <div class="plan-key"><span>${pace}${sessionToday()&&sessionToday().mode!==S.settings.goal?'（明起）':''}</span><strong>${projection.remaining?'首輪預估 '+formatDay(end)+' 完成':'首輪已完成'}</strong></div>
  <div class="months">${monthCards}</div>
  <div class="date-key"><span class="planned">預計學習</span><span class="today">今天</span><span class="done">已完成</span><span class="partial">未完成</span><span class="exam">會考</span></div></section>`;
@@ -1059,7 +1044,7 @@ function renderCalendar(){
   const time=Date.now(),left=Math.max(0,deadline-time);
   if(time>=tomorrow)return renderCalendar();
   const tenths=Math.ceil(left/100);
-  const values=[Math.floor(tenths/864000),pad(Math.floor(tenths/36000)%24),pad(Math.floor(tenths/600)%60),pad(Math.floor(tenths/10)%60)+'.'+tenths%10];
+  const values=[Math.floor(tenths/864000),pad(Math.floor(tenths/36000)%24),pad(Math.floor(tenths/600)%60),pad(Math.floor(tenths/10)%60),tenths%10];
   values.forEach((v,i)=>{const str=String(v);if(digits[i].data!==str)digits[i].data=str});
   if(left)clockFrame=setTimeout(tickClock,(left%100)||100)
  }
