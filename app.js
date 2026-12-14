@@ -1234,52 +1234,35 @@ if(!location.pathname.endsWith('/teacher.html')){
 async function startTeacher(){
  const status=pkEl('status');
  const secret=new URLSearchParams(location.hash.slice(1)).get('watch');
- if(!secret){status.textContent='請使用完整的教師專用連結。';return}
- let roster;
- try{
+ const demo=!secret&&new URLSearchParams(location.search).get('demo')==='1';
+ if(!demo&&!secret){status.textContent='請使用完整的教師專用連結。';return}
+ let roster={names:Object.fromEntries(seats.map(n=>[n,'同學 '+n]))};
+ if(!demo)try{
   const buf=Uint8Array.from(atob('pPJDaWUGWrckcG6AVOPMu4iIqfdRxusFGOALgERHhQKFxkC4VLx6MpQsj0N4XrrrjVIIafyDoE2zo0cEelLqrY8fymLpWQyCXgM7mB+at0t7eYBwy9V0RE1CgZc7wDZgdEsfFOdThDSAIzDd7BwQRo6EJK8wvSCAyoBuKaQIAenrC0r0ZxB32zHVjumwMFpGgwOmOj7LnG5hUIb8WXil6G5u8CmqtldnJXzDv6IZpJGtS1Q1LYCgplGk+gDeM07HWWtKzoqT2z3rS4vuxKHZO3wWcllRfVPiLfDptLLOoA1G3YA4ezckpyMYGxU5hIiwJA3Cd6ZM761B2v19Ul8B1nyyZ/vPvOTXCQF0JfRek363F++4NRqG7GIdiMkqTIXhAbDzNopWMPOSNzOtZyI1HOMTsW1UcQQMKcib43i+7AqLRidSUxdFOLbXcWN2dRQLc1DMbDu+o60x85equE7l1WYQy+crSq2zC4xh1EQKFMloDDfrlzv8vHR9dyIlD3Eq4x8DKvuyBZ7wSmgvBWHPjPJpHbpx+IjJO1kAEJkhuqufJCW/IP5UHo9NuWaxHDBCc7IhbMgNGQseeTMkjW0AKnUSxGGgDtaXwaXU+S9SDNIJeG+NAiJM/es5PoWVHBPHmyC9T431ghmIH36fuqtR1zCwYsNUj5LvFKf5qg=='),ch=>ch.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)),'AES-GCM',false,['decrypt']);
   roster=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12))));
  }catch{status.textContent='教師連結不完整，請重新開啟。';return}
  const records=new Map(),failed=new Set();
- let hide=false,online=false,day=today();
- function row(n){
-  const d=records.get(n),task=d?.days?.[day],done=task?.passed?.length||0,goal=Number(task?.goal)||0;
-  const state=failed.has(n)?'讀取失敗':d===undefined?'讀取中':!d?'尚無紀錄':!task?'尚未開始':task.finished?'已完成':'進行中';
-  const date=new Date(d?.updatedAt||'');
-  const stamp=Number.isFinite(+date)?date.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'—';
-  const learned=Object.values(d?.progress||{}).filter(p=>p&&(p.lastSuccess||p.successDays>0)).length;
-  const name=n==='00'?'TEST':hide?'':roster.names[n];
-  return {n,state,today:d?.logins?.includes(day),html:`<tr><td>${String(n).padStart(2,'0')}　${esc(name)}</td><td>${goal?Number(done)+' / '+goal+'<progress max="'+goal+'" value="'+Number(done)+'"></progress>':'—'}</td><td class="${task?.finished?'done':task?'active':''}">${state}</td><td>${d?learned+' / 2005':'—'}</td><td>${d?Object.keys(d.misses||{}).length:'—'}</td><td>${esc(stamp)}</td></tr>`};
- }
- function draw(){
-  day=today();
-  const all=seats.map(row),q=pkEl('find').value.trim(),filter=pkEl('filter').value;
-  const count=state=>all.filter(r=>r.state===state).length;
-  pkEl('summary').innerHTML=[['今日登入',all.filter(r=>r.today).length+' / 29'],['已完成',count('已完成')],['進行中',count('進行中')],['未開始',count('尚未開始')+count('尚無紀錄')]].map(([k,v])=>'<article>'+k+'<b>'+v+'</b></article>').join('');
-  pkEl('rows').innerHTML=all.filter(r=>(!filter||filter===r.state)&&(String(r.n).padStart(2,'0').includes(q)||(!hide&&roster.names[r.n].includes(q)))).map(r=>r.html).join('')||'<tr><td colspan="6">沒有符合的學生</td></tr>';
-  pkEl('test').innerHTML=row('00').html;
-  status.textContent=!online?'連線中斷或等待連線':failed.size?failed.size+' 筆讀取失敗':records.size<30?'正在讀取 '+records.size+' / 30':day+'　● 即時同步';
-  status.className=online&&!failed.size?'':'off';
- }
- pkEl('hideNames').onclick=()=>{hide=!hide;pkEl('hideNames').textContent=hide?'顯示名字':'隱藏名字';pkEl('find').value='';draw()};
- pkEl('find').oninput=pkEl('filter').onchange=draw;
- pkEl('board').hidden=false;draw();
+ const words=new Map();
+ const board=window.teacherBoard({seats,roster,records,failed,today,addDays,esc,words,demo});
+ loadWordsData().then(list=>{for(const w of list)words.set(w.id,w);board.draw()}).catch(()=>{});
+ if(demo)return;
  try{
   const f=await connect();
-  f.onValue(f.ref('.info/connected'),s=>{online=!!s.val();draw()});
+  f.onValue(f.ref('.info/connected'),s=>board.network(!!s.val()));
   for(const n of [...seats,'00']){
    const path='study/'+await studyKey(n,roster.id);
+   const fail=()=>{records.delete(n);failed.add(n);board.draw()};
    f.onValue(f.ref(path),snap=>{
     try{
      const v=snap.val(),d=v===null?null:readCloud(v);
      if(d&&!Array.isArray(d.logins||[]))throw Error();
-     records.set(n,d);failed.delete(n);draw()
-    }catch{records.delete(n);failed.add(n);draw()}
-   },()=>{records.delete(n);failed.add(n);draw()})
+     records.set(n,d);failed.delete(n)
+    }catch{return fail()}
+    board.draw()
+   },fail)
   }
-  setInterval(()=>{if(day!==today())draw()},30000);
- }catch{status.textContent='無法連線，請檢查網路後重整。'}
+ }catch{board.error()}
 }
 
 async function init(){if(location.pathname.endsWith('/teacher.html'))return startTeacher();bindGlobalUI();try{await prepareClass();WORDS=await loadWordsData();const andWord=WORDS.find(x=>x.id==="and");if(andWord?.chinese==="和；而且")andWord.chinese="和；以及；而且";if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005||WORDS.some(w=>!CLOZE?.[w.id]?.[2]))throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});

@@ -1,0 +1,52 @@
+*{box-sizing:border-box}
+:root{font:16px/1.55 system-ui,"Noto Sans TC",sans-serif;color:#18324c;background:#f3f6fa;--ink:#102f4a;--muted:#526980;--line:#dfe7ef;--green:#087865;--amber:#ac510c;font-variant-numeric:tabular-nums}
+body,h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:17px}small,footer{font-size:13px;color:var(--muted)}button,select,input{font:inherit;font-size:14px;border:1px solid #cfdae5;border-radius:10px;color:inherit;background:white;min-height:40px;padding:7px 12px;min-width:0}button,select,summary{cursor:pointer}button{font-weight:650}button:hover:not(:disabled){background:#ebf4ff;color:#124c92}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #60a5fa}
+.wrap{width:min(1170px,94%);margin:auto}
+header{background:var(--ink);color:white}
+.top,.tools,.heading,.line,.tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.top,.heading,.line{justify-content:space-between}
+.top{padding:15px 0}.top strong{font-size:20px;display:flex;align-items:center;gap:10px}.top span{font-weight:500;font-size:15px;color:#c9dcee;padding-left:12px;border-left:1px solid #608099}
+i{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#a3eddf;color:#113855;font:800 19px system-ui}
+#status{color:#9ce5d9}#status.off{color:#ffce8d}#hideNames{background:#244765;color:white;border-color:#4c6980}
+.heading{margin:24px 0 16px}.heading .tools button{font-size:19px;min-width:40px;padding:4px 10px}#today{font-size:14px}
+.card,article,dialog{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 3px 10px #223e6005;padding:20px;min-width:0}
+#gate{max-width:480px;margin:12vh auto;padding:32px}#gate p{margin:14px auto}a,.link{color:#2461ac}
+#summary,.overview{display:grid;gap:14px;margin-bottom:16px;grid-template-columns:repeat(4,1fr)}
+article{position:relative;padding:0;overflow:hidden}article button{display:block;width:100%;text-align:left;padding:16px 20px;border:none;color:var(--muted)}
+article b{display:block;font-size:29px;line-height:1.35;color:var(--ink)}
+article:nth-child(2) button{background:#066f60;color:#d8fff5}article:nth-child(2) b{color:white}article:nth-child(3) b{color:var(--amber)}
+article button:after{content:'↗';position:absolute;right:14px;top:12px}article button:hover b{color:var(--ink)}
+.overview{grid-template-columns:1.2fr 1fr}.line{min-height:36px}
+.link{border:0;padding:3px;min-height:32px}
+#trend{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:8px}
+#trend button{border:0;display:flex;flex-direction:column;justify-content:end;align-items:center;padding:5px 0;gap:3px;font-size:13px;color:#465d72}
+#trend button:last-child{background:#e4f6f2;color:var(--green)}
+#trend span{width:55%;background:#9dd0c9;border-radius:6px 6px 2px 2px}#trend button:last-child span{background:#138b77}
+#seats{display:flex;gap:6px;flex-wrap:wrap;align-content:start;margin:12px 0;max-height:136px;overflow:auto}
+#seats button{padding:4px;width:39px;min-height:35px;border:0}
+.badge,#seats button{color:#52637a;background:#eef2f7;border-radius:9px;font-weight:650}.badge{font-size:13px;padding:5px 9px}
+.active,#seats button.active{color:#93420c;background:#fff0d9}.done{color:var(--green);background:#dff6ef}.off,#warning{color:#9c3a29}#warning:not(:empty){background:#fff0df;border-radius:10px;padding:10px;margin-bottom:12px}
+.tabs{border-bottom:1px solid var(--line)}.tabs button{font-size:16px;border-radius:0;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:6px 14px 12px}.tabs button[aria-pressed=true]{border-color:var(--green);color:var(--green)}
+.filters{margin:16px 0}.filters small{margin-left:auto}.sheet{overflow:auto;max-height:68vh}
+table{border-spacing:0;width:100%;font-size:14px;text-align:left;white-space:nowrap}
+td,th{padding:13px 10px;border-bottom:1px solid #ebeff3;background:white}th{position:sticky;top:0;color:var(--muted);background:#f4f7fa;font-size:13px;z-index:2}
+td:first-child,th:first-child{position:sticky;left:0;z-index:1}th:first-child{z-index:3}
+td button{border:0;padding:2px;min-height:32px;text-align:left;color:#21598d}
+td button span{margin-right:8px;color:#60748a}tr:hover td{background:#f5fafc}
+progress{display:block;width:94px;height:6px;border:none;margin-top:5px;accent-color:var(--green);background:#e6eef4;border-radius:9px;overflow:hidden}
+progress::-webkit-progress-bar{background:#e6eef4}progress::-webkit-progress-value{background:#1d9987}
+details,footer{padding:18px 0 6px;color:var(--muted);font-size:13px}footer{padding-bottom:32px}
+dialog{width:min(510px,95%);max-height:88dvh;color:inherit}dialog::backdrop{background:#0c243958}dialog .line{position:sticky;top:-20px;background:white;padding:10px 0;z-index:5}dialog h3{font-size:15px;margin:18px 0 6px}
+.metrics,.week{display:grid;gap:6px;grid-template-columns:1fr 1fr;margin-top:12px}
+.metrics div,.week div{padding:10px;background:#f4f7fa;border-radius:10px}.metrics b,.week b{display:block}
+.week{grid-template-columns:repeat(7,1fr);gap:3px}.week div{font-size:12px;text-align:center;padding:7px 1px}.week .done{background:#dcf5ee}
+.chip{display:inline-block;margin:3px 4px 3px 0;padding:5px 8px;background:#edf4fb;color:#245480;border-radius:8px;font-size:14px}
+#ranking details{border-bottom:1px solid var(--line);padding:12px 4px}#ranking summary{font-size:15px;overflow-wrap:anywhere}#ranking summary b{color:var(--ink);margin-right:10px}#ranking summary strong{float:right;color:var(--green)}#ranking progress{width:100%;height:5px}
+@media(max-width:700px){
+ #summary,.overview{gap:9px;grid-template-columns:1fr 1fr;margin-bottom:10px}.overview{grid-template-columns:1fr}
+ .heading{margin:16px 0 12px}h1{font-size:22px}.top{padding:10px 0}.top .tools{width:100%;justify-content:space-between}
+ .card,dialog{padding:13px}.filters input{width:100%}article button{padding:12px}article b{font-size:24px}
+ .filters select{flex:1;padding:6px}.filters small{width:100%}
+ .heading .tools{width:100%}#day{flex:1}td,th{padding:10px 6px}td:first-child{max-width:110px;white-space:normal}progress{width:68px}
+ .legend{font-size:12px}#seats{max-height:none}.tabs button{font-size:15px;padding:8px}
+}
