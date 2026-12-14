@@ -380,6 +380,17 @@ function mergeStates(a,b){if(a&&b&&(a.epoch||0)!==(b.epoch||0))return {...((a.ep
  merged.logins=attendance(a,b);merged.misses=misses(a);for(const [id,n] of Object.entries(misses(b)))merged.misses[id]=Math.max(n,merged.misses[id]||0);merged.updatedAt=newer.updatedAt||other.updatedAt||null;return merged;
 }
 let game;
+// Six-digit room codes also identify the mode. No personal lists leave the device.
+const weakRoom=code=>Number(code)%2===1;
+function duelRandom(seed){
+ let x=seed;
+ return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}
+}
+function weakWords(){
+ const ids=new Set(Object.keys(misses(S)));
+ for(const id of gapDue())ids.add(id);
+ return [...ids].map(id=>WORDS_BY_ID.get(id)).filter(Boolean)
+}
 const pkEl=id=>ROOT.querySelector('#'+id);
 function leaveGame(){
  stopRing();
@@ -388,12 +399,18 @@ function leaveGame(){
  g.clean?.();
 }
 function lobby(){
- leaveGame();const n=Object.keys(misses(S)).length;
- ROOT.innerHTML=`<section class="panel duel"><small>90 秒　／　100 HP</small><h1>單字 PK</h1><p>答對出拳，連擊加傷。</p>
- <label>題庫　<select id="pool"><option value="all">會考 2000 單字</option><option value="mine" ${n?'':'disabled'}>個人易錯字（${n}）</option></select></label>
+ leaveGame();const n=weakWords().length;
+ ROOT.innerHTML=`<section class="panel duel"><small>90 秒　／　100 HP</small><h1>單字 PK</h1><p>好友房由房主選題，隨機配對限同模式。</p>
+ <label>題庫　<select id="pool"><option value="all">相同單字</option><option value="mine" ${n?'':'disabled'}>各自弱字（${n}）</option></select></label>
  <div class="actions"><button class="button" id="create">開好友房</button><button class="button secondary" id="random">隨機配對</button><button class="button outline" id="bot">電腦陪練</button></div>
  <form id="join" class="actions"><input id="room" placeholder="6 位房號" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button class="button">加入房間</button></form>
- <p></p></section>`;
+ <p id="pool-info"></p></section>`;
+ const describe=()=>{
+  const code=pkEl('room')?.value||'',joining=/^[0-9]{6}$/.test(code);
+  const weak=joining?weakRoom(code):pkEl('pool').value==='mine';
+  pkEl('pool-info').textContent=(joining?'房間模式 · ':'')+(weak?(n?'各自弱字 · 只練自己答錯過的字':'尚無錯題，請改用相同單字'):'相同單字 · 同題同順序，各自搶快')
+ };
+ pkEl('pool').onchange=describe;pkEl('room').oninput=describe;describe();
  if(guest){
   pkEl('create').remove();pkEl('random').remove();
   pkEl('join').outerHTML='<p>登入可雙人對戰</p>';
@@ -413,9 +430,10 @@ function result(title,g){
  review();pkEl('again').onclick=lobby;
 }
 async function begin(kind,code){
- const pool=pkEl('pool').value==='mine'?Object.keys(misses(S)).map(id=>WORDS_BY_ID.get(id)).filter(Boolean):WORDS;
- if(!pool.length)return notify('目前沒有易錯字');
- const g=game={pool,deck:[],hits:0,best:0,combo:0,dealt:0,taken:0,wrong:[],bot:kind==='bot'};
+ const weak=kind==='join'?weakRoom(code):pkEl('pool').value==='mine';
+ const pool=weak?weakWords():WORDS;
+ if(!pool.length)return notify('這是各自弱字房。你尚無錯題，請房主改開相同單字房。');
+ const g=game={weak,pool,deck:[],hits:0,best:0,combo:0,dealt:0,taken:0,wrong:[],bot:kind==='bot'};
  if(g.bot)return fight(g,Date.now());
  ROOT.innerHTML='<section class="panel duel"><p id="waiting">正在連線…</p><button class="button outline" id="cancel">取消</button></section>';
  pkEl('cancel').onclick=lobby;
@@ -426,18 +444,19 @@ async function begin(kind,code){
   const queue=f.ref('queue/'+f.uid);
   if(kind==='random'){
    const list=(await f.get(f.ref('queue'))).val()||{};
-   code=shuffle(Object.entries(list).filter(([uid,q])=>uid!==f.uid&&now()-q.time<110000))[0]?.[1].code;
+   code=shuffle(Object.entries(list).filter(([uid,q])=>uid!==f.uid&&weakRoom(q.code)===weak&&now()-q.time<110000))[0]?.[1].code;
   }
   if(game!==g)return;
   const host=!code;
-  code=code||String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+  code=code||String(100000+2*(crypto.getRandomValues(new Uint32Array(1))[0]%450000)+Number(weak));
+  g.code=code;
   const path='rooms/'+code,room=f.ref(path);
   g.out=f.ref(path+'/'+(host?'a':'b'));
   if(host){
    await f.set(room,{host:f.uid,time:f.serverTimestamp()});
    if(game!==g){await f.remove(room);return}
    g.clean=()=>f.remove(room).catch(()=>{});
-   pkEl('waiting').textContent=kind==='random'?'等待同學配對…':'請同學輸入房號 '+code;
+   pkEl('waiting').textContent=(weak?'各自弱字':'相同單字')+' · '+(kind==='random'?'等待同學配對…':'請同學輸入房號 '+code);
    if(kind==='random'){
     await f.onDisconnect(queue).remove();
     if(game!==g)return;
@@ -465,6 +484,8 @@ async function begin(kind,code){
  }catch{result('連線失敗，請確認網路、房號或空位',g)}
 }
 function fight(g,start){
+ // Both clients receive the same server start time, independent of local clocks.
+ g.random=g.weak||g.bot?Math.random:duelRandom(hashId(g.code+'|'+start));
  clearTimeout(g.expiry);g.started=start;g.botNext=start+3300;
  ROOT.innerHTML=`<section class="panel duel playing"><div class="score"><div class="pkline"><b id="me"></b><strong id="clock"></strong><b id="them"></b></div><div class="pkline"><progress id="hp1" max="100"></progress><progress id="hp2" max="100"></progress></div></div><div class="stage"><canvas id="ring" aria-label="藍方是你，紅方是對手"></canvas><span id="combo"></span><button id="quit">退出</button></div><div id="quiz"></div></section>`;
  startRing(g);
@@ -490,8 +511,8 @@ function tick(g){
  }
  if(elapsed<0||g.disconnected||g.locked)return;
  g.locked=true;
- if(!g.deck.length)g.deck=shuffle([...g.pool]);
- const w=g.deck.pop(),choices=shuffle([w,...distractors(w,'e2c')]);
+ if(!g.deck.length)g.deck=shuffle([...g.pool],g.random);
+ const w=g.deck.pop(),choices=shuffle([w,...distractors(w,'e2c',g.random)],g.random);
  pkEl('quiz').innerHTML='<h1>'+esc(w.word)+'</h1><div class="pkopts">'+choices.map(x=>'<button class="button outline">'+esc(x.chinese)+'</button>').join('')+'</div><p id="feedback"></p>';
  const buttons=[...pkEl('quiz').querySelectorAll('button')];
  buttons.forEach((b,i)=>b.onclick=async()=>{
@@ -822,7 +843,7 @@ function questionMode(w,day){
  if(day?.kind!=='practice')return 'e2c';
  return day.mode==='cloze'?'cloze':day.mode==='c2e'?'c2e':'e2c';
 }
-function shuffle(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+function shuffle(arr,random=Math.random){for(let i=arr.length-1;i>0;i--){let j=Math.floor(random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
 function sentenceFor(w,hide=false){
  return showSentence(intro[w.id]||CLOZE[w.id][1],w.word,hide)
 }
@@ -853,7 +874,7 @@ function conflicts(x,y){
  const a=features(x),b=features(y);
  return a.aliases.some(t=>b.aliases.includes(t))||a.gloss.some(t=>b.gloss.includes(t))
 }
-function distractors(w,mode){
+function distractors(w,mode,random=Math.random){
  let pool=poolCache.get(w.id);
  if(!pool){
   const a=features(w),word=a.word,similar=nearSets.filter(s=>s.includes(word)).flat(),pair=twins.filter(s=>s.includes(word)).flat();
@@ -875,7 +896,7 @@ function distractors(w,mode){
   const valid=list.filter(t=>chosen.every(x=>!conflicts(x,t.x)));
   if(!valid.length)return;
   const close=valid.filter(t=>t[field]>=valid[0][field]-2).slice(0,6);
-  chosen.push(close[Math.floor(Math.random()*close.length)].x)
+  chosen.push(close[Math.floor(random()*close.length)].x)
  }
  if(pool.look.length)add(pool.look,'look');
  for(let i=0;i<3&&chosen.length<3;i++)add(pool.topic,'category');
@@ -1010,7 +1031,7 @@ function showFinished(d,studyDate=today()){const isToday=studyDate===today();sho
 const deadline=Date.parse(EXAM+'T00:00:00+08:00');
 let clockFrame=0;
 function renderCalendar(){
- cancelAnimationFrame(clockFrame);
+ clearTimeout(clockFrame);
  const now=today(),projection=dateProjection(),end=projection.date;
  const pad=n=>String(n).padStart(2,'0');
  const monthCards=Array.from({length:6},(_,i)=>{
@@ -1026,7 +1047,7 @@ function renderCalendar(){
   return `<section class="month-card"><h3>${month} 月 <small>${year}</small></h3><div class="dates">${[...'一二三四五六日'].map(x=>'<b>'+x+'</b>').join('')}${cells}</div></section>`
  }).join('');
  const pace=S.settings.goal===15?'彈性新字':'每日 '+S.settings.goal+' 新字';
- ROOT.innerHTML=`<section class="semester"><div class="timebox"><strong>會考倒數</strong><div id="digits" role="timer" aria-live="off" aria-label="倒數至台灣時間 2027 年 5 月 15 日零時"><b>000</b>天 <b>00</b>時 <b>00</b>分 <b>00</b>秒 <b>000</b>毫秒</div></div>
+ ROOT.innerHTML=`<section class="semester"><div class="timebox"><strong>會考倒數</strong><div id="digits" role="timer" aria-live="off" aria-label="倒數至台灣時間 2027 年 5 月 15 日零時"><b>000</b>天 <b>00</b>時 <b>00</b>分 <b>00.0</b>秒</div></div>
  <div class="plan-key"><span>${pace}${sessionToday()&&sessionToday().mode!==S.settings.goal?'（明起）':''}</span><strong>${projection.remaining?'首輪預估 '+formatDay(end)+' 完成':'首輪已完成'}</strong></div>
  <div class="months">${monthCards}</div>
  <div class="date-key"><span class="planned">預計學習</span><span class="today">今天</span><span class="done">已完成</span><span class="partial">未完成</span><span class="exam">會考</span></div></section>`;
@@ -1037,9 +1058,10 @@ function renderCalendar(){
   if(view!=='calendar'||!digits[0].isConnected)return;
   const time=Date.now(),left=Math.max(0,deadline-time);
   if(time>=tomorrow)return renderCalendar();
-  const values=[Math.floor(left/86400000),Math.floor(left/3600000)%24,Math.floor(left/60000)%60,Math.floor(left/1000)%60,left%1000];
-  values.forEach((v,i)=>{const str=String(v).padStart(i===4?3:i?2:1,'0');if(digits[i].data!==str)digits[i].data=str});
-  if(left)clockFrame=requestAnimationFrame(tickClock)
+  const tenths=Math.ceil(left/100);
+  const values=[Math.floor(tenths/864000),pad(Math.floor(tenths/36000)%24),pad(Math.floor(tenths/600)%60),pad(Math.floor(tenths/10)%60)+'.'+tenths%10];
+  values.forEach((v,i)=>{const str=String(v);if(digits[i].data!==str)digits[i].data=str});
+  if(left)clockFrame=setTimeout(tickClock,(left%100)||100)
  }
  tickClock()
 }
