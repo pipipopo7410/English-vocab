@@ -46,6 +46,23 @@ html,body,#view-root{height:100%;overflow:hidden;overscroll-behavior:none}
 @media(max-height:730px){.top{padding:2px 0}#bar{min-height:26px}#key{min-height:19px;font-size:11px}}
 @media(max-width:850px){.top span,.top i,#key span{display:none}.top strong{font-size:15px}.top button,#status,#bar,#key{font-size:11px}.top button{padding:3px 5px}.strip:first-child>*{font-size:11px}.strip button:first-child{font-size:min(13px,2.2cqh)}}
 @media(max-width:620px){.top strong{display:none}.top .tools{width:100%;gap:3px}#bar,#key{gap:4px;font-size:10px}#bar strong{font-size:12px}.strip{grid-template-columns:18% repeat(14,1fr)}.strip button:first-child{padding-left:2%;gap:3%;font-size:2.5vw}.strip>*{font-size:min(3vw,2.2cqh)}.strip:first-child>*{font-size:2.7vw}.strip:first-child small{font-size:2.4vw}#bar span{font-size:9px}}
+#bar button{min-height:25px;padding:3px 9px;line-height:1.2;font-size:13px;border-radius:6px}
+#bar em{font-style:normal;color:#546c80}
+#bar strong{font-size:14px}
+#grid{outline:1px solid #c6d5df}
+.strip{grid-template-columns:clamp(104px,11vw,190px) clamp(55px,5vw,86px) repeat(14,minmax(0,1fr))}
+.strip>*{border-right:1px solid #d1dce6;border-bottom:1px solid #dce5ec}
+.strip .total{background:#eef3fa;color:#37526d;border-right:2px solid #afc3d4;font-weight:700}
+.strip .empty{background:#fff}
+.strip:nth-child(odd) .empty{background:#f7fafc}
+.strip .empty.weekend{background:#edf2f7}
+.strip:nth-child(odd) .empty.weekend{background:#e7eef5}
+.strip:first-child .weekend:not(.y){background:#c8d7e6}
+.strip .monday{border-left:2px solid #a4b9cc}
+.strip:nth-child(5n+1)>*{border-bottom-color:#afc2d1}
+.strip .login{background:#e1edff}
+@media(max-width:940px){#bar em{display:none}}
+@media(max-width:720px){#bar{gap:4px;flex-wrap:wrap;padding:3px 0}#bar strong,#bar button{font-size:11px}#bar button{padding:3px 4px}#bar #note{font-size:10px}.strip{grid-template-columns:17% 8% repeat(14,minmax(0,1fr))}.strip:first-child .total small{font-size:1.8vw}.strip button:first-child{padding-left:1%;gap:2%;font-size:2.4vw}.strip>*{font-size:min(2.8vw,2.2cqh)}#key{flex-wrap:wrap;gap:4px}}
 </style>
 <script>
 'use strict';
@@ -122,25 +139,38 @@ window.teacherBoard=function({seats,roster,records,failed,today,addDays,esc,word
   for(const id of wrong(t)){ids.add(id);errors+=Number(t.fails[id])}
   return {count:ids.size,errors,tries:passed.length+errors}
  }
+ let weeksBack=0;
+ $('older').onclick=()=>{weeksBack++;draw()};
+ $('newer').onclick=()=>{weeksBack=Math.max(0,weeksBack-1);draw()};
+ $('recent').onclick=()=>{weeksBack=0;draw()};
  function matrix(all){
-  const yesterday=addDays(latest,-1),dates=Array.from({length:14},(_,i)=>addDays(latest,i-13));
+  const yesterday=addDays(latest,-1),end=addDays(latest,-7*weeksBack);
+  const dates=Array.from({length:14},(_,i)=>addDays(end,i-13));
+  const anchor=weeksBack?end:yesterday;
+  const weekday=k=>new Date(k+'T00:00Z').getUTCDay();
+  const styleDay=k=>(k===yesterday?' y':'')+([0,6].includes(weekday(k))?' weekend':weekday(k)===1?' monday':'');
+  const format=k=>k.slice(5).replace('-','/');
+  $('spanDates').textContent=dates[0].slice(0,4)+'/'+format(dates[0])+' – '+(end.slice(0,4)===dates[0].slice(0,4)?'':end.slice(0,4)+'/')+format(end);
+  $('newer').disabled=$('recent').disabled=!weeksBack;
+  $('guide').textContent=(weeksBack?'點姓名看 '+format(end):'點姓名看昨天')+'，點格子看當日明細';
   const compact=innerWidth<=620;
   const valid=all.filter(r=>r.valid);
-  const active=valid.filter(r=>stats(r.d?.days?.[yesterday]).count).length;
-  $('note').textContent=blocked?'連線失敗，請重新整理':!connected?'等待連線，資料可能過期':valid.length<all.length?'已讀取 '+valid.length+' / '+all.length+' 人': '昨天 '+active+' / '+all.length+' 人作答';
+  const active=valid.filter(r=>stats(r.d?.days?.[anchor]).count).length;
+  $('note').textContent=blocked?'連線失敗，請重新整理':!connected?'等待連線，資料可能過期':valid.length<all.length?'已讀取 '+valid.length+' / '+all.length+' 人': (weeksBack?format(end):'昨天')+' '+active+' / '+all.length+' 人作答';
   const title=dates.map(k=>{
-   const label=k===latest?'今天':k===yesterday?'昨天':'日一二三四五六'[new Date(k+'T00:00Z').getUTCDay()];
-   return '<div class="'+(k===yesterday?'y':'')+'">'+(compact?Number(k.slice(-2)):Number(k.slice(5,7))+'/'+Number(k.slice(-2)))+'<small>'+label+'</small></div>'
+   const label=k===latest?'今天':k===yesterday?'昨天':'日一二三四五六'[weekday(k)];
+   return '<div class="'+styleDay(k)+'">'+(compact?Number(k.slice(-2)):Number(k.slice(5,7))+'/'+Number(k.slice(-2)))+'<small>'+label+'</small></div>'
   }).join('');
   const old=document.activeElement?.dataset?.point;
-  $('grid').innerHTML='<div class="strip"><div>座號・姓名</div>'+title+'</div>'+all.map(r=>{
+  $('grid').innerHTML='<div class="strip"><div>座號・姓名</div><div class="total" title="所有日期完成英翻中每日任務的天數">累計<small>完成天數</small></div>'+title+'</div>'+all.map(r=>{
+   const total=Object.values(r.d?.days||{}).filter(t=>t?.finished).length;
    const who=pad(r.n)+' '+name(r.n);
-   return '<div class="strip"><button data-point="'+r.n+'" data-seat="'+r.n+'" data-day="'+yesterday+'"><span>'+pad(r.n)+'</span>'+name(r.n)+'</button>'+dates.map(k=>{
+   return '<div class="strip"><button data-point="'+r.n+'" data-seat="'+r.n+'" data-day="'+anchor+'"><span>'+pad(r.n)+'</span>'+name(r.n)+'</button><div class="total">'+(r.valid&&total?total:'')+'</div>'+dates.map(k=>{
     const t=r.d?.days?.[k],v=stats(t).count,login=r.d?.logins?.includes(k);
     const label=!r.valid?r.state:t?.finished?'已完成':t?'進行中':login?'已登入':'無任務紀錄';
     const cls=!r.valid?'bad':t?.finished?'finished':t?'started':login?'login':'empty';
-    const tip=who+' '+k+' '+label+(r.valid?'，作答 '+v+' 題':'');
-    return '<button data-point="'+r.n+k+'" data-seat="'+r.n+'" data-day="'+k+'" class="'+cls+(k===yesterday?' y':'')+'" title="'+tip+'" aria-label="'+tip+'">'+(r.valid?v:failed.has(r.n)?'!':'…')+'</button>'
+    const tip=who+' '+k+' '+label+(r.valid?(v?'，作答 '+v+' 題':'，未作答'):'');
+    return '<button data-point="'+r.n+k+'" data-seat="'+r.n+'" data-day="'+k+'" class="'+cls+styleDay(k)+'" title="'+tip+'" aria-label="'+tip+'">'+(r.valid?(v||""):failed.has(r.n)?'!':'…')+'</button>'
    }).join('')+'</div>'
   }).join('');
   if(old)$('grid').querySelector('[data-point="'+old+'"]')?.focus({preventScroll:true})
@@ -225,9 +255,9 @@ window.teacherBoard=function({seats,roster,records,failed,today,addDays,esc,word
 <header><div class="wrap top"><strong><i>Aa</i> 升B衝A <span>導師監測</span></strong><div class="tools"><small id="status" role="status">正在驗證教師入口…</small><button id="switch" hidden>更多統計</button><button id="hideNames" hidden>隱藏名字</button></div></div></header>
 <div id="gate" class="card"><h1>導師專用入口</h1><p>請開啟教師專用連結。學生座號無法登入此頁。</p><a href="teacher.html?demo=1">用模擬資料預覽 →</a></div>
 <section id="matrix" hidden>
-<div id="bar"><strong>近兩週</strong>英翻中每日任務 · 同題只計一次<span id="note"></span></div>
+<div id="bar"><button id="older" aria-label="往前一週">‹ 前一週</button><strong id="spanDates"></strong><button id="newer" aria-label="往後一週">後一週 ›</button><button id="recent">回到近兩週</button><em>英翻中每日任務 · 同題只計一次</em><span id="note"></span></div>
 <div id="grid"></div>
-<div id="key"><b class="finished">已完成</b><b class="started">進行中</b><b style="color:#486ab0">已登入未開始</b>0 無作答　! 讀取失敗<span>點姓名看昨天，點數字看當日明細</span></div>
+<div id="key"><b class="finished">已完成</b><b class="started">進行中</b><b style="color:#486ab0">已登入未開始</b>空白未作答　! 讀取失敗<span id="guide"></span></div>
 </section>
 <div class="wrap" id="board" hidden>
 <div class="heading"><div><small id="subtitle">英翻中每日任務</small><h1>班級學習概況</h1></div>
