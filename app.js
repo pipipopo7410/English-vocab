@@ -1,4 +1,4 @@
-/* 升B衝A v5.9.1 — Firebase */
+/* 升B衝A v5.10.0 — Firebase */
 (()=>{'use strict';
 const EXAM='2027-05-15', FINAL_STUDY='2027-05-14', GOALS=[15,30,50], GOAL_NAMES={15:'輕量組・浮動',30:'標準組',50:'考前衝刺組'};
 const ROOT=document.getElementById('view-root');
@@ -182,11 +182,27 @@ function classFromLink(value){
  try{input=decodeURIComponent(input)}catch{}
  return input.match(/#class=([A-Za-z0-9_-]+)(?=$|[&\s。！），」])/i)?.[1]||''
 }
+// The class code opens the existing invitation. Both entry paths use the same study keys.
+async function openInvitation(input){
+ const code=input.normalize('NFKC').toUpperCase().replace(/[\s\u200B-\u200D\uFEFF\u2010-\u2015-]/g,'');
+ if(!/^[A-HJ-NP-Z2-9]{16}$/.test(code))return '';
+ const data=Uint8Array.from(atob('yC5WL8/LYKykn7Kfhdzz9FzXFfuQuXEG+P3VoZO58liqmbPAt8Jed/xG5etK0/pY52h1nUjtBGKW9/sSAzxeoeOjlknfCyjuSNLN5lox7/LGqBW7o1R4z5PwFUroPA=='),c=>c.charCodeAt(0));
+ const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.slice(28));
+ return new TextDecoder().decode(plain)
+}
 async function prepareClass(pasted){
  const fromLink=classFromLink(pasted??location.hash);
- const token=fromLink||(pasted?'':readStore('eng5:class'));
- if(!token){if(pasted)classNotice='請貼上含有 #class= 的完整網址（C02）';return false}
+ const useCode=!!pasted&&!fromLink&&!/https?:|#class/i.test(pasted);
+ let token=fromLink||(pasted?'':readStore('eng5:class'));
+ if(!token&&!pasted)return false;
  if(!window.crypto?.subtle){classNotice='請用 Safari 或 Chrome 開啟老師的完整 HTTPS 連結（C01）';return false}
+ if(useCode){
+  try{token=await openInvitation(pasted)}catch{token=''}
+  if(!token){classNotice='班級代碼有誤，請核對 16 碼英文字母和數字（C04）';return false}
+ }
+ if(!token){classNotice='請重新複製老師的完整班級網址（C02）';return false}
  try{
   const buf=Uint8Array.from(atob('xXzWsSw38xvruCuWYq+8tInnlS900F8geRLrW+KttZSCOQIvqgAMcKD3acmUFrhMe3tJlBF1SrTEknJ1SbBheNQ+a740WFnzJLKb/3zdbASmxfDBX6bEja2WtBbjVVbd1JxKTgIusUmzuSJuvKSKpd7KyGTvotPA+rADAbSwjQO1kAaQtnO7Q7ttiM2ns+9J840ZKpOFVJa3TO+NvezaRv4dyjPWbztMXxZeXpqXyfzY7/gJ8cyk0S2Ms01bIijCN2ruSmvI5mLpFJpISkZh1W9p3WmUNnkDuvK7lFcbBj14yazc3wYxwSAhAMZKYl6+pp6SwDpPZgmbciaZ7AB3eFJ2uYEmiIPDJ+cziJEklXrXpV7qggJP6Ist1Ay0n0LMb6GibsLIrNXEZbkETKOQ2q8maN9FWFxlzhkvrJLHXrNFrQ+TCCrJyaD1swMn4xKORU+PIRE6DDTsSeNYHQWG3G8Goe+AXneW1AIMbg/8z6AeIyv99XN8ZPy4dNlQkm9DiGSYq9IEa6YRfQBac942N3z/nOwo8Y+URm/VYcZjZOZNUhfcKKgKsMk/'),ch=>ch.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)),'AES-GCM',false,['decrypt']);
@@ -194,13 +210,13 @@ async function prepareClass(pasted){
   const names=JSON.parse(new TextDecoder().decode(plain));
   const id=await hash('class:'+token);
   classNames=names;classId=id;
-  classNotice=storeValue('eng5:class',token)?'':'此瀏覽器無法記住班級，下次請用完整連結開啟（S01）';
+  classNotice=storeValue('eng5:class',token)?'':'此瀏覽器無法記住班級，下次請再輸入代碼或使用班級連結（S01）';
   if(fromLink&&!pasted)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
   return true
  }catch{classNotice='班級連結無效或不完整，請重新複製老師的原始連結（C02）';return false}
 }
 window.addEventListener('hashchange',async()=>{
- if(student||guest||!classFromLink(location.hash))return;
+ if(student||guest||busy||!classFromLink(location.hash))return;
  if(await prepareClass()){
   const form=pkEl('bind');
   form?.querySelector('.class-access')?.remove();
@@ -241,7 +257,7 @@ function guestNotice(){
 }
 function seatForm(){
  if(guest)return guestNotice();
- return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button>${classId?'':`<details class="class-access"><summary>尚未加入班級？貼上老師的完整連結</summary><div><input type="password" id="class-link" aria-label="完整班級連結" placeholder="貼上老師的完整網址" autocomplete="off" spellcheck="false"><button class="button outline" id="join-class" type="button">加入班級</button></div></details>`}<small id="msg" role="status" aria-live="polite">${esc(classNotice)}</small></form>`
+ return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button>${classId?'':`<details class="class-access" open><summary>首次使用或更換裝置？請先加入班級</summary><div><input type="password" id="class-link" aria-label="班級代碼或完整班級連結" placeholder="輸入 16 碼代碼或貼上班級連結" autocomplete="off" autocorrect="off" spellcheck="false"><button type="button" id="show-entry" aria-pressed="false">顯示</button><button class="button outline" id="join-class" type="button">加入班級</button></div></details>`}<small id="msg" role="status" aria-live="polite">${esc(classNotice)}</small></form>`
 }
 let student=null, backend, busy=false;
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
@@ -348,7 +364,7 @@ async function sync(refresh=false){
 }
 function accountBox(){
  if(!student)return seatForm();
- return `<h2 id="sync-indicator"></h2><small>升B衝A v5.9.1</small><p>易錯字 ${Object.keys(misses(S)).length} 個。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div><div class="divider"></div><p>重設全部練習，本機可復原一次。</p><div class="actions"><button class="button outline" id="reset">重新開始</button>${readStore(localKey+':undo')?'<button class="button secondary" id="undo">復原上次進度</button>':''}</div>`;
+ return `<h2 id="sync-indicator"></h2><small>升B衝A v5.10.0</small><p>易錯字 ${Object.keys(misses(S)).length} 個。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div><div class="divider"></div><p>重設全部練習，本機可復原一次。</p><div class="actions"><button class="button outline" id="reset">重新開始</button>${readStore(localKey+':undo')?'<button class="button secondary" id="undo">復原上次進度</button>':''}</div>`;
 }
 function accountEvents(){
  if(guest){pkEl('end-guest').onclick=()=>toggleGuest(false);return}
@@ -370,16 +386,29 @@ function accountEvents(){
    clearTimeout(syncTimer);student=null;localKey='vocab-daily-v3:guest';S=loadLocal(localKey);showView('account')
   };return
  }
- const join=pkEl('join-class');
+ const join=pkEl('join-class'),reveal=pkEl('show-entry'),entry=pkEl('class-link');
+ if(reveal&&entry){
+  reveal.onclick=()=>{
+   const show=entry.type==='password';
+   entry.type=show?'text':'password';
+   reveal.textContent=show?'隱藏':'顯示';reveal.setAttribute('aria-pressed',String(show))
+  };
+  entry.onkeydown=e=>{
+   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(join.form.querySelector('#seat').value)join.form.querySelector('button').click();else join.click()}
+  }
+ }
  async function enroll(form){
   const field=form.querySelector('#class-link'),msg=form.querySelector('#msg');
   if(!field)return !!classId;
   form.querySelector('.class-access').open=true;
-  if(!field.value.trim()){msg.textContent='請貼上老師傳的完整連結，或用 Safari、Chrome 直接開啟該連結（C03）';field.focus();return false}
-  const ok=await prepareClass(field.value.trim());
+  if(!field.value.trim()){msg.textContent='請輸入老師給的 16 碼班級代碼，或貼上完整班級連結（C03）';field.focus();return false}
+  msg.textContent='正在確認班級…';field.readOnly=true;join.disabled=true;
+  let ok;
+  try{ok=await prepareClass(field.value.trim())}finally{field.readOnly=false;join.disabled=false}
+  if(!form.isConnected)return false;
+  if(!ok){msg.textContent=classNotice||'請核對班級代碼或連結（C02）';field.focus();return false}
   field.value='';
-  if(!ok){msg.textContent=classNotice||'請確認連結含有 #class= 後面的完整內容（C02）';field.focus();return false}
-  form.querySelector('.class-access').remove();
+  form.querySelector('.class-access')?.remove();
   msg.textContent=classNotice||'已加入班級，請輸入座號。';
   return true
  }

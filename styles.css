@@ -788,3 +788,12 @@ body .app-shell{min-height:0}
 #view-root .seatbar #class-link{width:0;min-width:0;flex:1;padding:8px;text-align:left;font-size:16px;letter-spacing:normal}
 #view-root .seatbar #join-class{flex:0 0 auto}
 #view-root .seatbar #msg:not(:empty){width:100%;line-height:1.5;color:#794317}
+
+#view-root .seatbar #show-entry{background:#edf5fc;color:#22527b;border:0;border-radius:10px;padding:5px 9px;font:inherit;cursor:pointer;min-width:0;flex:0 0 auto}
+#view-root .seatbar #class-link{min-height:40px}
+@media(max-width:540px){
+ .class-access>div{flex-wrap:wrap;gap:5px}
+ #view-root .seatbar #class-link{flex:1 0 70%}
+ #view-root .seatbar #join-class{flex:1 0 100%}
+ #view-root .seatbar #class-link::placeholder{font-size:13px}
+}

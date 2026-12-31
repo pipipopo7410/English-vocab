@@ -1,8 +1,8 @@
-// 升B衝A v5.9.1 — PWA install + public app files offline cache.
+// 升B衝A v5.10.0 — PWA install + public app files offline cache.
 // Only public assets are cached.
-const CACHE='vocab-daily-v5.9.1-shengBchongA';
+const CACHE='vocab-daily-v5.10.0-shengBchongA';
 const CORE=[
- './', './index.html','./styles.css?v=590','./app.js?v=591','./examples.js?v=590','./grammar.js?v=590','./firebase.js','./ring.webp',
+ './', './index.html','./styles.css?v=5100','./app.js?v=5100','./examples.js?v=590','./grammar.js?v=590','./firebase.js','./ring.webp',
  './word-data-full.json','./word-data-full.js','./manifest.webmanifest',
  './icon-192.png','./icon-512.png','./icon-512-maskable.png',
  './apple-touch-icon.png','./favicon.png'
