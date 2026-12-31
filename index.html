@@ -23,6 +23,7 @@
     <div class="brand"><div class="brand-symbol">Aa</div><div><strong>升B衝A</strong><span>每天記得住，一路到會考</span></div></div>
     <div class="top-actions"><span id="connect-tag" class="connection-pill">本機記錄</span><button id="install-shortcut" type="button" class="install-link" aria-label="加入手機主畫面">⊕ 安裝</button><button id="library-shortcut" class="text-button" data-view="library">字庫</button><button id="account-shortcut" class="text-button" data-view="account">帳號</button></div>
   </header>
+  <div id="save-warning" role="status" style="position:fixed;bottom:5px;left:50%;transform:translateX(-50%);width:max-content;max-width:95vw;background:#fff1d1;color:#753a00;font-size:14px;font-weight:bold;z-index:9999;pointer-events:none"></div>
   <div class="layout">
     <nav class="side-nav" aria-label="主選單">
       <button class="nav-btn active" data-view="home">☀️ <span>英翻中</span></button>
@@ -33,7 +34,7 @@
       <div class="nav-footer">依教育部 108 課綱英語文附錄五整理<br>會考：2027 / 05 / 15–16</div>
     </nav>
     <main id="view-root" aria-live="polite">
-      <div class="loading">正在載入單字與學習紀錄…</div>
+      <div class="loading">正在載入單字與學習紀錄… <button type="button" onclick="location.reload()">重試</button></div>
     </main>
   </div>
 </div>
@@ -41,6 +42,6 @@
 <script src="word-data-full.js"></script>
 <script src="grammar.js?v=590" defer></script>
 <script src="examples.js?v=590" defer></script>
-<script src="app.js?v=590" defer></script>
+<script src="app.js?v=591" defer></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
-// 升B衝A v5.9.0 — PWA install + public app files offline cache.
+// 升B衝A v5.9.1 — PWA install + public app files offline cache.
 // Only public assets are cached.
-const CACHE='vocab-daily-v5.9.0-shengBchongA';
+const CACHE='vocab-daily-v5.9.1-shengBchongA';
 const CORE=[
- './', './index.html','./styles.css?v=590','./app.js?v=590','./examples.js?v=590','./grammar.js?v=590','./firebase.js','./ring.webp',
+ './', './index.html','./styles.css?v=590','./app.js?v=591','./examples.js?v=590','./grammar.js?v=590','./firebase.js','./ring.webp',
  './word-data-full.json','./word-data-full.js','./manifest.webmanifest',
  './icon-192.png','./icon-512.png','./icon-512-maskable.png',
  './apple-touch-icon.png','./favicon.png'
@@ -21,6 +21,7 @@ self.addEventListener('fetch',event=>{
  const networkFirst=event.request.mode==='navigate'||u.pathname.endsWith('/index.html');
  if(networkFirst){
   event.respondWith(fetch(event.request).then(res=>{
+   if(res.status>=500)throw Error();
    if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(event.request,copy)).catch(()=>{});}
    return res;
   }).catch(()=>caches.match(event.request).then(hit=>hit||caches.match('./index.html'))));

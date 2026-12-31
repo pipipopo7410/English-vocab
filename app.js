@@ -1,15 +1,15 @@
-/* 升B衝A v5.9 — Firebase */
+/* 升B衝A v5.9.1 — Firebase */
 (()=>{'use strict';
 const EXAM='2027-05-15', FINAL_STUDY='2027-05-14', GOALS=[15,30,50], GOAL_NAMES={15:'輕量組・浮動',30:'標準組',50:'考前衝刺組'};
 const ROOT=document.getElementById('view-root');
 let WORDS=[],WORDS_BY_ID=new Map(),view='home',syncStatus='local',syncTimer=null,installPrompt=null,stateRevision=0;
 let localKey='vocab-daily-v3:guest',S=emptyState(),activeWordId=null,activeMode='e2c',answered=false,lastCorrect=false;
 let libraryPage=0,libraryQuery='',libraryLevel='all';
-let syncChain=Promise.resolve(),toastTimer=null,advanceTimer=null,libraryTopic='all',currentPracticeMode=null;
+let toastTimer=null,advanceTimer=null,libraryTopic='all',currentPracticeMode=null;
 function mobileMode(){return window.matchMedia('(max-width: 830px)').matches;}
 function closeMobileMenu(){const nav=document.querySelector('.side-nav'),t=document.getElementById('mobile-menu-toggle');if(!nav||!t)return;nav.classList.remove('open');t.setAttribute('aria-expanded','false');document.body.classList.remove('menu-open');}
 function toggleMobileMenu(){const nav=document.querySelector('.side-nav'),t=document.getElementById('mobile-menu-toggle');if(!nav||!t||!mobileMode())return;const open=nav.classList.toggle('open');t.setAttribute('aria-expanded',open?'true':'false');document.body.classList.toggle('menu-open',open);}
-async function loadWordsData(){try{if(location.protocol!=='file:'){const resp=await fetch('word-data-full.json');if(!resp.ok)throw new Error('無法讀取字庫');return await resp.json();}}catch(e){console.warn('json fetch failed, fallback to embedded data',e.message);}
+async function loadWordsData(){if(window.WORD_DATA?.length===2005)return window.WORD_DATA;try{if(location.protocol!=='file:'){const resp=await withTimeLimit(fetch('word-data-full.json'),8000);if(!resp.ok)throw new Error('無法讀取字庫');return await resp.json();}}catch(e){console.warn('json fetch failed, fallback to embedded data',e.message);}
  if(Array.isArray(window.WORD_DATA)&&window.WORD_DATA.length)return window.WORD_DATA;
  throw new Error(location.protocol==='file:'?'本機直接開啟時找不到內建字庫，請確認同資料夾內包含 word-data-full.js。':'無法讀取字庫檔案。');}
 const TOPICS=['人物與家庭','校園與學習','飲食與購物','自然與動物','交通與旅行','身體與健康','情緒與特質','時間與數量','活動與運動','居家與用品','語言與表達','社會與科技'];
@@ -73,7 +73,35 @@ function formatDay(day){return day.replaceAll('-','/');}
 function today(){return dateTaipei();}
 function yesterday(){return addDays(today(),-1);}
 function notify(msg){const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4200);}
-function normalizeState(d){const state={...emptyState(),...d,practiceSessions:{...(d.practiceSessions||{})}};
+function readStore(k){try{return localStorage.getItem(k)}catch{return null}}
+function storeValue(k,v){try{localStorage.setItem(k,v);return true}catch{return false}}
+function problem(code){return Object.assign(new Error(code),{code})}
+function withTimeLimit(task,ms){
+ let timer;
+ return Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(problem('timeout')),ms)})]).finally(()=>clearTimeout(timer))
+}
+const isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+function fixTask(d){
+ if(!isMap(d))throw problem('data');
+ const valid=x=>Array.isArray(x)&&x.every(id=>typeof id==='string');
+ if(!valid(d.plan)&&!valid(d.queue)&&!valid(d.passed))throw problem('data');
+ const passed=valid(d.passed)?d.passed:valid(d.plan)&&valid(d.queue)?d.plan.filter(id=>!d.queue.includes(id)):[];
+ const plan=valid(d.plan)&&d.plan.length?d.plan:[...new Set([...passed,...(valid(d.queue)?d.queue:[])])];
+ const queue=valid(d.queue)?d.queue:plan.filter(id=>!passed.includes(id));
+ if((!plan.length&&d.goal>0)||(!valid(d.plan)&&d.goal>plan.length))throw problem('data');
+ return {...d,plan,queue,passed,fails:isMap(d.fails)?d.fails:{},goal:d.goal??plan.length}
+}
+function normalizeState(d){
+ if(!isMap(d.days)||!isMap(d.progress)||!GOALS.includes(d.settings?.goal))throw problem('data');
+ d={...d,days:Object.fromEntries(Object.entries(d.days).map(([date,t])=>[date,fixTask(t)]))};
+ if(d.extraSession)d.extraSession=fixTask(d.extraSession);
+ if(d.gapHistory&&(!Array.isArray(d.gapHistory.done)||!isMap(d.gapHistory.errors)))throw problem('data');
+ for(const k of ['wordRound','grammarRound'])if(d[k]&&!Array.isArray(d[k].ids))throw problem('data');
+const state={...emptyState(),...d,practiceSessions:{...(d.practiceSessions||{})}};
+ for(const [mode,t] of Object.entries(state.practiceSessions)){
+  if(!t||mode==='cloze'&&!t.plan&&!t.queue&&!t.passed&&!t.goal&&t.size){delete state.practiceSessions[mode];continue}
+  state.practiceSessions[mode]=fixTask(t)
+ }
  // 舊版自主練習和額外新字共用欄位：自動搬到專屬欄位，避免切換時互相覆蓋。
  if(state.extraSession?.kind==='practice'&&PRACTICE_MODES.includes(state.extraSession.mode)){
   const mode=state.extraSession.mode,old=state.practiceSessions[mode];
@@ -81,7 +109,11 @@ function normalizeState(d){const state={...emptyState(),...d,practiceSessions:{.
   state.extraSession=null;
  }
  return state;}
-function loadLocal(k){try{const d=JSON.parse(localStorage.getItem(k));if(d && d.settings && d.progress && d.days)return normalizeState(d);}catch(e){}return emptyState();}
+function parseLocal(raw){
+ if(!raw)return null;
+ try{return readCloud(raw)}catch{return null}
+}
+function loadLocal(k){return parseLocal(readStore(k))||emptyState()}
 const notes=[
  "先挑一個你還不熟的字，今天就從它開始。",
  "昨天想了很久的字，今天也許一眼就認得了。",
@@ -144,25 +176,28 @@ const notes=[
  "等一下收起手機前，試著回想剛才最想記住的那個字。",
  "又一起練完了六十天。這份耐心，值得你為自己拍拍手。"
 ];
-let classNames={},classId='';
+let classNames={},classId='',classNotice='',localSaved=true;
 function classFromLink(value){
- const match=value.match(/#class=([A-Za-z0-9_-]+)(?=$|[&\s])/);
- return match?.[1]||''
+ let input=value.trim().replace(/[\u200B-\u200D\uFEFF]/g,'');
+ try{input=decodeURIComponent(input)}catch{}
+ return input.match(/#class=([A-Za-z0-9_-]+)(?=$|[&\s。！），」])/i)?.[1]||''
 }
 async function prepareClass(pasted){
+ const fromLink=classFromLink(pasted??location.hash);
+ const token=fromLink||(pasted?'':readStore('eng5:class'));
+ if(!token){if(pasted)classNotice='請貼上含有 #class= 的完整網址（C02）';return false}
+ if(!window.crypto?.subtle){classNotice='請用 Safari 或 Chrome 開啟老師的完整 HTTPS 連結（C01）';return false}
  try{
-  const fromLink=classFromLink(pasted??location.hash);
-  const token=fromLink||(pasted?'':localStorage.getItem('eng5:class'));
-  if(!token)return false;
   const buf=Uint8Array.from(atob('xXzWsSw38xvruCuWYq+8tInnlS900F8geRLrW+KttZSCOQIvqgAMcKD3acmUFrhMe3tJlBF1SrTEknJ1SbBheNQ+a740WFnzJLKb/3zdbASmxfDBX6bEja2WtBbjVVbd1JxKTgIusUmzuSJuvKSKpd7KyGTvotPA+rADAbSwjQO1kAaQtnO7Q7ttiM2ns+9J840ZKpOFVJa3TO+NvezaRv4dyjPWbztMXxZeXpqXyfzY7/gJ8cyk0S2Ms01bIijCN2ruSmvI5mLpFJpISkZh1W9p3WmUNnkDuvK7lFcbBj14yazc3wYxwSAhAMZKYl6+pp6SwDpPZgmbciaZ7AB3eFJ2uYEmiIPDJ+cziJEklXrXpV7qggJP6Ist1Ay0n0LMb6GibsLIrNXEZbkETKOQ2q8maN9FWFxlzhkvrJLHXrNFrQ+TCCrJyaD1swMn4xKORU+PIRE6DDTsSeNYHQWG3G8Goe+AXneW1AIMbg/8z6AeIyv99XN8ZPy4dNlQkm9DiGSYq9IEa6YRfQBac942N3z/nOwo8Y+URm/VYcZjZOZNUhfcKKgKsMk/'),ch=>ch.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)),'AES-GCM',false,['decrypt']);
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
-  classNames=JSON.parse(new TextDecoder().decode(plain));
-  classId=await hash('class:'+token);
-  localStorage.setItem('eng5:class',token);
-  if(fromLink&&!pasted)history.replaceState(null,'',location.pathname+location.search);
+  const names=JSON.parse(new TextDecoder().decode(plain));
+  const id=await hash('class:'+token);
+  classNames=names;classId=id;
+  classNotice=storeValue('eng5:class',token)?'':'此瀏覽器無法記住班級，下次請用完整連結開啟（S01）';
+  if(fromLink&&!pasted)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
   return true
- }catch{if(!pasted)notify('無法載入班級，請貼上完整的班級連結');return false}
+ }catch{classNotice='班級連結無效或不完整，請重新複製老師的原始連結（C02）';return false}
 }
 window.addEventListener('hashchange',async()=>{
  if(student||guest||!classFromLink(location.hash))return;
@@ -206,21 +241,21 @@ function guestNotice(){
 }
 function seatForm(){
  if(guest)return guestNotice();
- return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button>${classId?'':`<details class="class-access"><summary>首次使用？貼上班級連結</summary><div><input type="password" id="class-link" aria-label="完整班級連結" placeholder="貼上老師的完整網址" autocomplete="off" spellcheck="false"><button class="button outline" id="join-class" type="button">加入班級</button></div></details>`}<small id="msg" role="status" aria-live="polite"></small></form>`
+ return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button>${classId?'':`<details class="class-access"><summary>尚未加入班級？貼上老師的完整連結</summary><div><input type="password" id="class-link" aria-label="完整班級連結" placeholder="貼上老師的完整網址" autocomplete="off" spellcheck="false"><button class="button outline" id="join-class" type="button">加入班級</button></div></details>`}<small id="msg" role="status" aria-live="polite">${esc(classNotice)}</small></form>`
 }
 let student=null, backend, busy=false;
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
 const hash=async s=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 const studyKey=(seat,id)=>hash(seat==='00'?'english-learning-c582f:sandbox:00':'english-learning-c582f:class29:'+id+':'+seat);
 async function connect(){
- if(!navigator.onLine)throw Error('offline');
- if(!backend)backend=(async()=>{
+ if(navigator.onLine===false)throw problem('offline');
+ if(!backend){const attempt=(async()=>{
   const app=await import("./firebase.js"),auth=app,db=app;
   const projectId='english-learning-c582f';
   const a=app.getApps()[0]||app.initializeApp({projectId,apiKey:'AIzaSyAUJhFXvhAmewYvdFIhzFLsbCsjdENJZ4Q',appId:'1:380181316976:web:4b2361e1a11baa28e37bb5',databaseURL:'https://english-learning-c582f-default-rtdb.asia-southeast1.firebasedatabase.app'});
   if(a.options.projectId!==projectId)throw Error();
   const au=auth.getAuth(a);
-  await auth.setPersistence(au,auth.browserSessionPersistence);
+  try{await auth.setPersistence(au,auth.browserSessionPersistence)}catch{/* Firebase can use in-memory auth when storage is blocked. */}
   await au.authStateReady();
   const user=au.currentUser||(await auth.signInAnonymously(au)).user;
   const database=db.getDatabase(a);
@@ -228,7 +263,7 @@ async function connect(){
   const f={...db,ref,uid:user.uid,offset:0};
   db.onValue(ref('.info/serverTimeOffset'),s=>f.offset=s.val()||0);
   return f;
- })().catch(e=>{backend=null;throw e});
+ })();const pending=withTimeLimit(attempt,12000).catch(e=>{if(backend===pending)backend=null;throw e});backend=pending}
  return backend;
 }
 function recordMiss(id){
@@ -245,39 +280,75 @@ function updateSyncTag(){
  const label=student?(student.seat==='00'?'TEST 00':student.seat+' 號')+' · '+({synced:'已同步',pending:'同步中',error:'待同步'}[syncStatus]||'待同步'):guest?'訪客 · 不存檔':'本機記錄';
  tag.textContent=label;
  const note=document.getElementById('sync-indicator');if(note)note.textContent=label;
+ const warn=document.getElementById('save-warning');
+ if(warn)warn.textContent=student?(syncStatus==='error'?(localSaved?'已存在本機，雲端待同步':'尚未存檔，請勿關閉網頁')+'（'+(student.issue||'N02')+'）':!localSaved?(syncStatus==='synced'?'僅存雲端，離開前請確認已同步（S01）':'本機無法儲存，請等候同步（S01）'):''):'';
 }
 function persist(){
  if(guest)return;
  if(student)S.settings={goal:S.settings.goal,voiceRate:S.settings.voiceRate};
  stateRevision++;S.updatedAt=new Date().toISOString();
- try{localStorage.setItem(localKey,JSON.stringify(S))}catch{notify('裝置空間不足，請匯出備份')}
- if(student){syncStatus='pending';updateSyncTag();clearTimeout(syncTimer);syncTimer=setTimeout(sync,300)}
+ localSaved=storeValue(localKey,JSON.stringify(S));if(!localSaved&&!student)notify('本機無法儲存，請至帳號匯出備份（S01）')
+ if(student){if(syncStatus!=='error')syncStatus='pending';updateSyncTag();clearTimeout(syncTimer);syncTimer=setTimeout(sync,300)}
+}
+function issueCode(e){
+ const code=String(e?.code||'');
+ if(code==='data')return 'D01';
+ if(/permission|denied/i.test(code))return 'P01';
+ if(code.startsWith('auth/'))return 'A01';
+ return code==='timeout'?'N01':'N02'
+}
+function syncFailed(who,e){
+ if(who!==student)return false;
+ syncStatus='error';who.issue=issueCode(e);updateSyncTag();
+ clearTimeout(syncTimer);
+ if(who.issue!=='D01'&&navigator.onLine!==false){
+  who.delay=Math.min(60000,(who.delay||2500)*2);
+  syncTimer=setTimeout(()=>{if(student===who&&syncStatus!=='synced')sync()},who.delay)
+ }
+ return false
+}
+function checkedCloud(raw){
+ try{return readCloud(raw)}catch{throw problem('data')}
 }
 async function sync(refresh=false){
  const who=student;if(!who)return false;
- const revision=stateRevision,cache=localKey,copy=JSON.parse(JSON.stringify(S));
- const op=async()=>{
+ if(who.inFlight){
+  const ok=await who.inFlight;
   if(student!==who)return false;
-  try{
-   const f=await connect();
-   const result=await f.runTransaction(f.ref('study/'+who.key),raw=>{
-    return JSON.stringify(raw?mergeStates(copy,readCloud(raw)):copy)
-   },{applyLocally:false});
-   if(!result.committed||who!==student)return false;
-   const saved=normalizeState(JSON.parse(result.snapshot.val()));
-   if(revision===stateRevision){
-    if((saved.epoch||0)!==(S.epoch||0)){S=saved;showView('home');notify('此座號已在其他裝置重設')}
-    else if(refresh||!['quiz','extra-quiz','prep'].includes(view))S=saved;
-    localStorage.setItem(cache,JSON.stringify(saved));syncStatus='synced';updateSyncTag();welcome();
+  if(!ok||syncStatus==='synced')return ok&&syncStatus==='synced';
+  return sync(refresh)
+ }
+ const revision=stateRevision,cache=localKey,copy=JSON.parse(JSON.stringify(S));
+ let expired=false;const op=async()=>{
+  const f=await connect();
+  if(expired||who!==student)return false;
+  const result=await f.runTransaction(f.ref('study/'+who.key),raw=>{
+   if(expired||who!==student)return;
+   return JSON.stringify(raw===null?copy:mergeStates(copy,checkedCloud(raw)))
+  },{applyLocally:false});
+  if(expired||who!==student)return false;
+  if(!result.committed)throw problem('transaction');
+  const saved=checkedCloud(result.snapshot.val());
+  if(revision===stateRevision){
+   if((saved.epoch||0)!==(S.epoch||0)){S=saved;showView('home');notify('此座號已在其他裝置重設')}
+   else if(!['quiz','extra-quiz','prep'].includes(view)){
+    const recovered=!!who.issue;
+    S=saved;
+    if(recovered&&view==='home')renderHome();
+    if(revision!==stateRevision)return true
    }
-   return revision===stateRevision;
-  }catch{if(who===student){syncStatus='error';updateSyncTag()}return false}
+   localSaved=storeValue(cache,JSON.stringify(saved));syncStatus='synced';who.delay=0;who.issue='';updateSyncTag();welcome()
+  }
+  return true
  };
- syncChain=syncChain.then(op,op);return syncChain;
+ const pending=withTimeLimit(op(),16000).catch(e=>{expired=true;return syncFailed(who,e)}).finally(()=>{if(who.inFlight===pending)who.inFlight=null});
+ who.inFlight=pending;
+ const ok=await pending;
+ return ok&&who===student&&revision===stateRevision
 }
 function accountBox(){
  if(!student)return seatForm();
- return `<h2 id="sync-indicator"></h2><p>易錯字 ${Object.keys(misses(S)).length} 個。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div><div class="divider"></div><p>重設全部練習，本機可復原一次。</p><div class="actions"><button class="button outline" id="reset">重新開始</button>${localStorage.getItem(localKey+':undo')?'<button class="button secondary" id="undo">復原上次進度</button>':''}</div>`;
+ return `<h2 id="sync-indicator"></h2><small>升B衝A v5.9.1</small><p>易錯字 ${Object.keys(misses(S)).length} 個。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div><div class="divider"></div><p>重設全部練習，本機可復原一次。</p><div class="actions"><button class="button outline" id="reset">重新開始</button>${readStore(localKey+':undo')?'<button class="button secondary" id="undo">復原上次進度</button>':''}</div>`;
 }
 function accountEvents(){
  if(guest){pkEl('end-guest').onclick=()=>toggleGuest(false);return}
@@ -295,7 +366,7 @@ function accountEvents(){
   if(pkEl('undo'))pkEl('undo').onclick=()=>reset(true);
   ROOT.querySelector('#sync').onclick=async()=>{if(await sync(true)&&view==='account')renderAccount();else notify('尚未同步，請確認網路')};
   ROOT.querySelector('#exit').onclick=async()=>{
-   if(syncStatus!=='synced'&&!await sync()&&!confirm('尚未同步，紀錄保留在此裝置。仍要登出嗎？'))return;
+   if(syncStatus!=='synced'&&!await sync()&&!confirm(localSaved?'尚未同步，紀錄保留在此裝置。仍要登出嗎？':'尚未存檔，登出會遺失未同步的進度。建議取消並先匯出備份。仍要登出嗎？'))return;
    clearTimeout(syncTimer);student=null;localKey='vocab-daily-v3:guest';S=loadLocal(localKey);showView('account')
   };return
  }
@@ -304,12 +375,12 @@ function accountEvents(){
   const field=form.querySelector('#class-link'),msg=form.querySelector('#msg');
   if(!field)return !!classId;
   form.querySelector('.class-access').open=true;
-  if(!field.value.trim()){msg.textContent='首次登入請貼上班級網址，這個瀏覽器只需設定一次。';field.focus();return false}
+  if(!field.value.trim()){msg.textContent='請貼上老師傳的完整連結，或用 Safari、Chrome 直接開啟該連結（C03）';field.focus();return false}
   const ok=await prepareClass(field.value.trim());
   field.value='';
-  if(!ok){msg.textContent='未能加入，請確認網址含有 #class= 後面的完整內容。';field.focus();return false}
+  if(!ok){msg.textContent=classNotice||'請確認連結含有 #class= 後面的完整內容（C02）';field.focus();return false}
   form.querySelector('.class-access').remove();
-  msg.textContent='已加入班級，請輸入座號。';
+  msg.textContent=classNotice||'已加入班級，請輸入座號。';
   return true
  }
  if(join)join.onclick=async()=>{
@@ -322,27 +393,52 @@ function accountEvents(){
   e.preventDefault();if(busy)return;
   const form=e.target,input=form.querySelector('#seat').value.normalize('NFKC').trim(),seat=input==='00'?'00':Number(input),msg=form.querySelector('#msg'),btn=form.querySelector('button');
   if(!/^[0-9]{1,2}$/.test(input)||(seat!=='00'&&!seats.includes(seat))){msg.textContent='班上沒有這個座號，請再確認。';return}
-  busy=true;btn.disabled=true;msg.textContent='正在同步…';
+  busy=true;btn.disabled=true;msg.textContent='正在讀取進度…';
+  const previous={S,localKey,view,localSaved};
   try{
+   if(!window.crypto?.subtle){msg.textContent='請用 Safari 或 Chrome 開啟完整 HTTPS 連結（C01）';return}
    if(seat!=='00'&&!classId&&!await enroll(form))return;
+   if(!form.isConnected)return;
+   msg.textContent='正在讀取進度…';
    const key=await studyKey(seat,classId);
    const name=seat==='00'?'eng5:test:00':'eng5:seat:'+classId+':'+seat;
-   let next=loadLocal(name),online=false;
+   const original=readStore(name),local=parseLocal(original);
+   let next=local||emptyState(),fault=null,raw;
    try{
-    const raw=await Promise.race([connect().then(f=>f.get(f.ref('study/'+key))).then(s=>s.val()),new Promise((_,no)=>setTimeout(no,6000))]);
-    if(raw)next=mergeStates(next,readCloud(raw));online=true;
-   }catch{online=false}
+    raw=await withTimeLimit(connect().then(f=>f.get(f.ref('study/'+key))).then(s=>s.val()),9000)
+   }catch(e){fault=issueCode(e)}
    if(!form.isConnected)return;
-   if(seat!=='00'&&!next.epoch&&!localStorage.getItem(name)&&(Object.keys(S.days).length||Object.keys(S.progress).length||Object.keys(S.practiceSessions||{}).length||Object.keys(S.misses||{}).length)&&confirm('這台裝置的本機練習都是你的嗎？確定才合併，取消仍可登入。'))next=mergeStates(next,S);
-
-   student={seat,key};localKey=name;S=next;S.logins=attendance(S,{logins:[today()]});S.misses=misses(S);persist();showView('home');notify(online?'已登入 '+seat+' 號':'暫用本機進度，連線後同步');
-  }catch{msg.textContent='無法連上雲端，請確認網路後重試。本機紀錄仍在。'}
+   if(fault&&!local){
+    msg.textContent=(fault==='A01'?'驗證失敗，請用 Safari 或 Chrome 重試':fault==='P01'?'資料庫未允許讀取，請通知老師':'尚未讀到雲端進度，請確認網路後再按登入')+'（'+fault+'）';
+    return
+   }
+   if(original&&!local&&!storeValue(name+':recovery',original)){msg.textContent='無法備份舊紀錄，請勿清除網站資料，請通知老師（D02）';return}
+   if(!fault&&raw!==null){
+    const cloud=checkedCloud(raw);
+    next=local?mergeStates(local,cloud):cloud
+   }
+   else if(original&&!local){msg.textContent='舊紀錄無法讀取，請勿清除網站資料，請通知老師（D02）';return}
+   if(seat!=='00'&&!fault&&!next.epoch&&!original&&(Object.keys(S.days).length||Object.keys(S.progress).length||Object.keys(S.practiceSessions||{}).length||Object.keys(S.misses||{}).length)&&confirm('這台裝置的本機練習都是你的嗎？確定才合併，取消仍可登入。'))next=mergeStates(next,S);
+   student={seat,key,issue:fault};localKey=name;S=next;syncStatus=fault?'error':'pending';
+   S.logins=attendance(S,{logins:[today()]});S.misses=misses(S);
+   showView('home');persist();
+   notify(fault?'暫用本機進度，連線後同步':'已登入 '+seat+' 號');
+  }catch(e){
+   const message=e?.code==='data'?'進度格式異常，已停止寫入，請通知老師（D01）':'無法開啟練習，請重新整理並通知老師（L01）';
+   if(student){
+    clearTimeout(syncTimer);student=null;localKey=previous.localKey;S=previous.S;localSaved=previous.localSaved;
+    try{showView(previous.view);updateSyncTag()}catch{}
+   }
+   (ROOT.querySelector('#msg')||msg).textContent=message;notify(message)
+  }
   finally{busy=false;btn.disabled=false}
  };
 }
-window.addEventListener('pagehide',()=>{if(guest)toggleGuest(false)});
+window.addEventListener('pagehide',()=>{if(guest)toggleGuest(false);else if(student&&syncStatus!=='synced')sync()});
+window.addEventListener('beforeunload',e=>{if(student&&!localSaved&&syncStatus!=='synced'){e.preventDefault();e.returnValue=''}});
 window.addEventListener('online',()=>{if(student)sync()});
 document.addEventListener('visibilitychange',()=>{if(student&&syncStatus!=='synced')sync()});
+window.addEventListener('pageshow',e=>{if(e.persisted&&student&&syncStatus!=='synced')sync()});
 // 將相同帳號在不同裝置的字詞紀錄與已完成日期保留；同一日期同字詞取較新的作答紀錄。
 function latestStamp(obj){return obj?.entryUpdatedAt||obj?.lastAttempt||obj?.lastSuccess||'';}
 function mergeStates(a,b){if(a&&b&&(a.epoch||0)!==(b.epoch||0))return {...((a.epoch||0)>(b.epoch||0)?a:b),logins:attendance(a,b)};if(!a||!a.settings||!a.progress||!a.days)return normalizeState(b||{});if(!b||!b.settings||!b.progress||!b.days)return normalizeState(a||{});
@@ -554,7 +650,7 @@ function goalButtons(){
 }
 function progressBar(done,total){return `<div class="progress-track"><div style="width:${total?Math.min(100,done/total*100):0}%"></div></div><div class="progress-meta"><span>${done} / ${total} 詞目</span><span>${total?Math.round(done/total*100):0}%</span></div>`;}
 function renderHome(){
- if(sessionToday()&&sessionToday().mode!==S.settings.goal){resizeDay(S.settings.goal);persist()}
+ if(sessionToday()&&sessionToday().mode!==S.settings.goal){resizeDay(S.settings.goal);if(!busy)persist()}
  const day=sessionToday(),g=dayGoal(day),passed=day?.passed?.length||0,projection=dateProjection(),finish=day?.finished,m=dailyParts(S.settings.goal);
  const fresh=day?day.newCount??day.plan.filter(id=>!profile({id})?.lastSuccess||profile({id})?.seenOn===today()).length:m.dailyNew;
  const extra=S.extraSession?.day===today()&&!S.extraSession.finished?S.extraSession:null;
@@ -898,10 +994,10 @@ function startPractice(mode,onlyErrors=false,size=0,topic=null){leaveGame();
  if(mode==='cloze'){
   size=size||10;
   plan=nextCloze(size,topic,onlyErrors);
-  S.practiceSessions[mode]={size,topic,onlyErrors};
+
  }else plan=shuffle([...sessionToday().plan]);
  if(!plan.length){notify('目前沒有可練習的單字。');return;}
- S.practiceSessions[mode]={...(mode==='cloze'?S.practiceSessions[mode]:{}),fromTask:!!useToday,kind:'practice',mode,day:today(),goal:plan.length,plan:[...plan],queue:[...plan],passed:[],fails:{},startedAt:new Date().toISOString(),finished:false,finishedAt:null};
+ S.practiceSessions[mode]={...(mode==='cloze'?{size,topic,onlyErrors}:{}),fromTask:!!useToday,kind:'practice',mode,day:today(),goal:plan.length,plan:[...plan],queue:[...plan],passed:[],fails:{},startedAt:new Date().toISOString(),finished:false,finishedAt:null};
  persist();renderQuiz(true);
 }
 function finishExtra(d){if(!d.finished){d.finished=true;d.finishedAt=new Date().toISOString();persist();}}
@@ -1355,7 +1451,7 @@ async function startTeacher(){
 }
 
 async function init(){if(location.pathname.endsWith('/teacher.html'))return startTeacher();bindGlobalUI();try{await prepareClass();WORDS=await loadWordsData();const andWord=WORDS.find(x=>x.id==="and");if(andWord?.chinese==="和；而且")andWord.chinese="和；以及；而且";if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005||WORDS.some(w=>!CLOZE?.[w.id]?.[2]))throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
- }catch(e){ROOT.innerHTML=`<section class="panel"><h2>字庫載入失敗</h2><p>${esc(e.message)}</p><p>請確認 <code>index.html</code>、<code>app.js</code>、<code>styles.css</code>、<code>word-data-full.json</code> 與 <code>word-data-full.js</code> 都在同一個資料夾。</p><p>若放到網站伺服器（例如 GitHub Pages）可讀取 JSON；若是直接雙擊本機 HTML，系統會改用內建字庫。</p></section>`;console.error(e);}}
+ }catch(e){ROOT.innerHTML='<section class="panel"><h2>暫時無法開啟練習（B01）</h2><p>請確認網路後重試，請勿清除網站資料。</p><button class="button" id="retry-load">重新載入</button></section>';pkEl('retry-load').onclick=()=>location.reload()}}
 window.__VOCAB_TEST__={today,dateTaipei,addDays,diffDays,getWords:()=>WORDS,getState:()=>S,makePlan:startPlan,dateProjection,lightMetrics,groupOf,go:showView,mergeStates,installApp,startPractice,startExtra,questionMode};
 init();
 })();
