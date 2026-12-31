@@ -1,4 +1,4 @@
-/* 升B衝A v5.10.0 — Firebase */
+/* 升B衝A v5.11.0 — Firebase */
 (()=>{'use strict';
 const EXAM='2027-05-15', FINAL_STUDY='2027-05-14', GOALS=[15,30,50], GOAL_NAMES={15:'輕量組・浮動',30:'標準組',50:'考前衝刺組'};
 const ROOT=document.getElementById('view-root');
@@ -176,52 +176,49 @@ const notes=[
  "等一下收起手機前，試著回想剛才最想記住的那個字。",
  "又一起練完了六十天。這份耐心，值得你為自己拍拍手。"
 ];
-let classNames={},classId='',classNotice='',localSaved=true;
+let localSaved=true,classId='',classNames={},readyEntry;
 function classFromLink(value){
  let input=value.trim().replace(/[\u200B-\u200D\uFEFF]/g,'');
  try{input=decodeURIComponent(input)}catch{}
  return input.match(/#class=([A-Za-z0-9_-]+)(?=$|[&\s。！），」])/i)?.[1]||''
 }
-// The class code opens the existing invitation. Both entry paths use the same study keys.
-async function openInvitation(input){
- const code=input.normalize('NFKC').toUpperCase().replace(/[\s\u200B-\u200D\uFEFF\u2010-\u2015-]/g,'');
- if(!/^[A-HJ-NP-Z2-9]{16}$/.test(code))return '';
- const data=Uint8Array.from(atob('yC5WL8/LYKykn7Kfhdzz9FzXFfuQuXEG+P3VoZO58liqmbPAt8Jed/xG5etK0/pY52h1nUjtBGKW9/sSAzxeoeOjlknfCyjuSNLN5lox7/LGqBW7o1R4z5PwFUroPA=='),c=>c.charCodeAt(0));
- const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
- const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
- const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.slice(28));
- return new TextDecoder().decode(plain)
-}
-async function prepareClass(pasted){
- const fromLink=classFromLink(pasted??location.hash);
- const useCode=!!pasted&&!fromLink&&!/https?:|#class/i.test(pasted);
- let token=fromLink||(pasted?'':readStore('eng5:class'));
- if(!token&&!pasted)return false;
- if(!window.crypto?.subtle){classNotice='請用 Safari 或 Chrome 開啟老師的完整 HTTPS 連結（C01）';return false}
- if(useCode){
-  try{token=await openInvitation(pasted)}catch{token=''}
-  if(!token){classNotice='班級代碼有誤，請核對 16 碼英文字母和數字（C04）';return false}
- }
- if(!token){classNotice='請重新複製老師的完整班級網址（C02）';return false}
- try{
+
+async function openStudentLink(url){
+ const incoming=classFromLink(url);
+ const tokens=new Set([incoming,readStore('eng5:class')].filter(Boolean));
+ for(const token of tokens)try{
   const buf=Uint8Array.from(atob('xXzWsSw38xvruCuWYq+8tInnlS900F8geRLrW+KttZSCOQIvqgAMcKD3acmUFrhMe3tJlBF1SrTEknJ1SbBheNQ+a740WFnzJLKb/3zdbASmxfDBX6bEja2WtBbjVVbd1JxKTgIusUmzuSJuvKSKpd7KyGTvotPA+rADAbSwjQO1kAaQtnO7Q7ttiM2ns+9J840ZKpOFVJa3TO+NvezaRv4dyjPWbztMXxZeXpqXyfzY7/gJ8cyk0S2Ms01bIijCN2ruSmvI5mLpFJpISkZh1W9p3WmUNnkDuvK7lFcbBj14yazc3wYxwSAhAMZKYl6+pp6SwDpPZgmbciaZ7AB3eFJ2uYEmiIPDJ+cziJEklXrXpV7qggJP6Ist1Ay0n0LMb6GibsLIrNXEZbkETKOQ2q8maN9FWFxlzhkvrJLHXrNFrQ+TCCrJyaD1swMn4xKORU+PIRE6DDTsSeNYHQWG3G8Goe+AXneW1AIMbg/8z6AeIyv99XN8ZPy4dNlQkm9DiGSYq9IEa6YRfQBac942N3z/nOwo8Y+URm/VYcZjZOZNUhfcKKgKsMk/'),ch=>ch.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)),'AES-GCM',false,['decrypt']);
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
   const names=JSON.parse(new TextDecoder().decode(plain));
   const id=await hash('class:'+token);
   classNames=names;classId=id;
-  classNotice=storeValue('eng5:class',token)?'':'此瀏覽器無法記住班級，下次請再輸入代碼或使用班級連結（S01）';
-  if(fromLink&&!pasted)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+
+  storeValue('eng5:class',token);
+  const launch=new URL('./',location.href);
+  launch.hash='class='+token;
+  // Preserve the invitation fragment for forwarding and standalone launches.
+  // It is never placed in an HTTP query or written to the public manifest.
+  if(!incoming||incoming!==token)try{history.replaceState(null,'',location.pathname+location.search+launch.hash)}catch{}
+  configureLaunch(launch);
   return true
- }catch{classNotice='班級連結無效或不完整，請重新複製老師的原始連結（C02）';return false}
+ }catch{}
+ return false
 }
-window.addEventListener('hashchange',async()=>{
- if(student||guest||busy||!classFromLink(location.hash))return;
- if(await prepareClass()){
-  const form=pkEl('bind');
-  form?.querySelector('.class-access')?.remove();
-  if(form)form.querySelector('#msg').textContent='已加入班級，請輸入座號'
- }
+function configureLaunch(launch){
+ try{
+  const manifest={"name": "升B衝A｜會考英文單字", "short_name": "升B衝A", "description": "會考英文單字複習、例句朗讀與考前加強練習", "id": "./index.html", "start_url": "./index.html", "scope": "./", "display": "standalone", "background_color": "#caeaff", "theme_color": "#caeaff", "lang": "zh-TW", "orientation": "any", "icons": [{"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "./icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]};
+  for(const k of ['id','scope'])manifest[k]=new URL(manifest[k],launch).href;
+  manifest.start_url=launch.href;
+  for(const icon of manifest.icons)icon.src=new URL(icon.src,launch).href;
+  const link=document.querySelector('link[rel="manifest"]');
+  link.href='data:application/manifest+json;charset=utf-8,'+encodeURIComponent(JSON.stringify(manifest))
+ }catch{}
+}
+window.addEventListener('hashchange',()=>{
+ if(!student&&!guest&&!busy&&classFromLink(location.hash))readyEntry=openStudentLink(location.hash).then(ok=>{
+  const msg=pkEl('msg');if(msg&&ok)msg.textContent='請輸入自己的座號。';return ok
+ })
 });
 function attendance(...states){
  return [...new Set(states.flatMap(s=>Array.isArray(s?.logins)?s.logins:[]).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)))].sort()
@@ -231,7 +228,8 @@ function welcome(){
  const name=student.seat==="00"?"TEST 測試帳號":classNames[student.seat]||student.seat+' 號';
  const index=Math.max(0,attendance(S).length-1)%notes.length;
  const box=pkEl('welcome');
- if(box)box.innerHTML='<b>'+esc(name)+'，歡迎回來！</b><span>'+esc(notes[index])+'</span>';
+ if(box)box.innerHTML='<b>'+esc(name)+(attendance(S).length>1?'，歡迎回來！':'，今天一起加油！')+'</b><span>'+esc(notes[index])+'</span><small id="cloud-state"></small>';
+ updateSyncTag();
 }
 
 const seats=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,26,27,28,29,30,31,32,33,35,36,37,38,39,40,41];
@@ -257,7 +255,7 @@ function guestNotice(){
 }
 function seatForm(){
  if(guest)return guestNotice();
- return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button>${classId?'':`<details class="class-access" open><summary>首次使用或更換裝置？請先加入班級</summary><div><input type="password" id="class-link" aria-label="班級代碼或完整班級連結" placeholder="輸入 16 碼代碼或貼上班級連結" autocomplete="off" autocorrect="off" spellcheck="false"><button type="button" id="show-entry" aria-pressed="false">顯示</button><button class="button outline" id="join-class" type="button">加入班級</button></div></details>`}<small id="msg" role="status" aria-live="polite">${esc(classNotice)}</small></form>`
+ return `<form id="bind" class="seatbar"><label for="seat">我的座號</label><input id="seat" inputmode="numeric" autocomplete="off" placeholder="座號" maxlength="2" required><button class="button">登入</button><button type="button" id="visitor" class="button outline">訪客模式</button><small id="msg" role="status" aria-live="polite"></small></form>`
 }
 let student=null, backend, busy=false;
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
@@ -295,6 +293,8 @@ function updateSyncTag(){
  const tag=document.getElementById('connect-tag');
  const label=student?(student.seat==='00'?'TEST 00':student.seat+' 號')+' · '+({synced:'已同步',pending:'同步中',error:'待同步'}[syncStatus]||'待同步'):guest?'訪客 · 不存檔':'本機記錄';
  tag.textContent=label;
+ const badge=document.getElementById('cloud-state');
+ if(badge&&student)badge.textContent=syncStatus==='synced'?'✓ 已同步':syncStatus==='error'?'待同步':'同步中…';
  const note=document.getElementById('sync-indicator');if(note)note.textContent=label;
  const warn=document.getElementById('save-warning');
  if(warn)warn.textContent=student?(syncStatus==='error'?(localSaved?'已存在本機，雲端待同步':'尚未存檔，請勿關閉網頁')+'（'+(student.issue||'N02')+'）':!localSaved?(syncStatus==='synced'?'僅存雲端，離開前請確認已同步（S01）':'本機無法儲存，請等候同步（S01）'):''):'';
@@ -364,60 +364,19 @@ async function sync(refresh=false){
 }
 function accountBox(){
  if(!student)return seatForm();
- return `<h2 id="sync-indicator"></h2><small>升B衝A v5.10.0</small><p>易錯字 ${Object.keys(misses(S)).length} 個。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div><div class="divider"></div><p>重設全部練習，本機可復原一次。</p><div class="actions"><button class="button outline" id="reset">重新開始</button>${readStore(localKey+':undo')?'<button class="button secondary" id="undo">復原上次進度</button>':''}</div>`;
+ return `<h2 id="sync-indicator"></h2><small>升B衝A v5.11.0</small><p>易錯字 ${Object.keys(misses(S)).length} 個。</p><div class="actions"><button class="button" id="sync">同步進度</button><button class="button secondary" id="exit">登出</button></div>`;
 }
 function accountEvents(){
  if(guest){pkEl('end-guest').onclick=()=>toggleGuest(false);return}
  if(!student)pkEl('visitor').onclick=()=>{if(!busy)toggleGuest(true)};
  updateSyncTag();
  if(student){
-  const reset=undo=>{
-   if(!confirm('確定要'+(undo?'復原':'重新開始')+' '+student.seat+' 號的全部練習？其他裝置也會同步。'))return;
-   const prev=undo?loadLocal(localKey+':undo'):emptyState();
-   try{localStorage.setItem(localKey+':undo',JSON.stringify(S))}catch{return notify('備份空間不足，已取消重設')}
-   prev.logins=attendance(S,prev);prev.epoch=Math.max(Date.now(),(S.epoch||0)+1);
-   S=prev;persist();renderAccount();notify(undo?'進度已復原':'已重新開始')
-  };
-  pkEl('reset').onclick=()=>reset(false);
-  if(pkEl('undo'))pkEl('undo').onclick=()=>reset(true);
-  ROOT.querySelector('#sync').onclick=async()=>{if(await sync(true)&&view==='account')renderAccount();else notify('尚未同步，請確認網路')};
+   ROOT.querySelector('#sync').onclick=async()=>{if(await sync(true)&&view==='account')renderAccount();else notify('尚未同步，請確認網路')};
   ROOT.querySelector('#exit').onclick=async()=>{
    if(syncStatus!=='synced'&&!await sync()&&!confirm(localSaved?'尚未同步，紀錄保留在此裝置。仍要登出嗎？':'尚未存檔，登出會遺失未同步的進度。建議取消並先匯出備份。仍要登出嗎？'))return;
    clearTimeout(syncTimer);student=null;localKey='vocab-daily-v3:guest';S=loadLocal(localKey);showView('account')
   };return
  }
- const join=pkEl('join-class'),reveal=pkEl('show-entry'),entry=pkEl('class-link');
- if(reveal&&entry){
-  reveal.onclick=()=>{
-   const show=entry.type==='password';
-   entry.type=show?'text':'password';
-   reveal.textContent=show?'隱藏':'顯示';reveal.setAttribute('aria-pressed',String(show))
-  };
-  entry.onkeydown=e=>{
-   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(join.form.querySelector('#seat').value)join.form.querySelector('button').click();else join.click()}
-  }
- }
- async function enroll(form){
-  const field=form.querySelector('#class-link'),msg=form.querySelector('#msg');
-  if(!field)return !!classId;
-  form.querySelector('.class-access').open=true;
-  if(!field.value.trim()){msg.textContent='請輸入老師給的 16 碼班級代碼，或貼上完整班級連結（C03）';field.focus();return false}
-  msg.textContent='正在確認班級…';field.readOnly=true;join.disabled=true;
-  let ok;
-  try{ok=await prepareClass(field.value.trim())}finally{field.readOnly=false;join.disabled=false}
-  if(!form.isConnected)return false;
-  if(!ok){msg.textContent=classNotice||'請核對班級代碼或連結（C02）';field.focus();return false}
-  field.value='';
-  form.querySelector('.class-access')?.remove();
-  msg.textContent=classNotice||'已加入班級，請輸入座號。';
-  return true
- }
- if(join)join.onclick=async()=>{
-  if(busy)return;
-  const form=join.form;
-  busy=true;
-  try{if(await enroll(form))form.querySelector('#seat').focus()}finally{busy=false}
- };
  ROOT.querySelector('#bind').onsubmit=async e=>{
   e.preventDefault();if(busy)return;
   const form=e.target,input=form.querySelector('#seat').value.normalize('NFKC').trim(),seat=input==='00'?'00':Number(input),msg=form.querySelector('#msg'),btn=form.querySelector('button');
@@ -426,7 +385,16 @@ function accountEvents(){
   const previous={S,localKey,view,localSaved};
   try{
    if(!window.crypto?.subtle){msg.textContent='請用 Safari 或 Chrome 開啟完整 HTTPS 連結（C01）';return}
-   if(seat!=='00'&&!classId&&!await enroll(form))return;
+   if(seat!=='00'&&!classId){
+    await readyEntry;
+    if(!classId){
+     msg.textContent='請重新掃描老師的 QR Code 或點開收到的網址。';
+     if(isStandalone()){
+      const link=prompt('請貼上老師傳的完整網址來更新舊捷徑。');
+      if(!link||!await openStudentLink(link))return
+     }else return
+    }
+   }
    if(!form.isConnected)return;
    msg.textContent='正在讀取進度…';
    const key=await studyKey(seat,classId);
@@ -1223,7 +1191,7 @@ function answer(chosenId){const isExtra=view==='extra-quiz',d=isExtra?activeExtr
  if(right&&!gap){advanceTimer=setTimeout(()=>{advanceTimer=null;if(view===(isExtra?'extra-quiz':'quiz')&&(isExtra?activeExtraSession()===d:sessionToday()===d)){if(d.finished){isExtra?showExtraFinished(d):showFinished(d);}else renderQuiz(isExtra);}},520);}
 }
 function finishDay(d){if(!d.finished){d.finished=true;d.finishedAt=new Date().toISOString();persist();}}
-function showFinished(d,studyDate=today()){const isToday=studyDate===today();showView('finished');ROOT.innerHTML=`<section class="panel center success-panel"><div class="receipt-card" id="receipt-card"><div class="receipt-symbol">✓</div><div class="receipt-kicker">升B衝A · 學習完成</div><h1>任務完成！</h1><div class="receipt-user">${esc(student?(student.seat==='00'?'TEST':classNames[student.seat]||student.seat+" 號"):S.settings.nickname||'學習者')}</div><div class="receipt-date">${formatDay(studyDate)} <span>台灣時間</span></div><div class="receipt-number">${d.passed.length}<small> / ${d.goal} 個</small></div><div class="receipt-bottom">🌟 每天累積一點點</div></div><p class="receipt-tip">📸 截圖完成卡，傳給老師</p><div class="sync-small" id="sync-indicator">${student?'雲端備份狀態：'+syncStatus:guest?'訪客 · 不存檔':'尚未登入 · 僅本機保存'}</div>${isToday?`<div class="invite"><strong>今天達標了！想用這 ${d.plan.length} 個字挑戰中翻英嗎？</strong><button class="button" id="daily-spell">練中翻英</button></div><div class="extra-actions"><button id="extra-review" class="extra-btn review">🔁 再練一次</button><button id="extra-preview" class="extra-btn preview" ${unseenCount()===0?'disabled':''}>🚀 繼續學新字</button></div>`:''}<div class="actions" style="justify-content:center"><button class="button secondary" data-view="${isToday?'home':'calendar'}">${isToday?'今天先到這裡':'回月曆'}</button></div></section>`;
+function showFinished(d,studyDate=today()){const isToday=studyDate===today();showView('finished');ROOT.innerHTML=`<section class="panel center success-panel"><div class="receipt-card" id="receipt-card"><div class="receipt-symbol">✓</div><div class="receipt-kicker">升B衝A · 學習完成</div><h1>任務完成！</h1><div class="receipt-user">${esc(student?(student.seat==='00'?'TEST':student.seat+" 號"):S.settings.nickname||'學習者')}</div><div class="receipt-date">${formatDay(studyDate)} <span>台灣時間</span></div><div class="receipt-number">${d.passed.length}<small> / ${d.goal} 個</small></div><div class="receipt-bottom">🌟 每天累積一點點</div></div><p class="receipt-tip">📸 截圖完成卡，傳給老師</p><div class="sync-small" id="sync-indicator">${student?'雲端備份狀態：'+syncStatus:guest?'訪客 · 不存檔':'尚未登入 · 僅本機保存'}</div>${isToday?`<div class="invite"><strong>今天達標了！想用這 ${d.plan.length} 個字挑戰中翻英嗎？</strong><button class="button" id="daily-spell">練中翻英</button></div><div class="extra-actions"><button id="extra-review" class="extra-btn review">🔁 再練一次</button><button id="extra-preview" class="extra-btn preview" ${unseenCount()===0?'disabled':''}>🚀 繼續學新字</button></div>`:''}<div class="actions" style="justify-content:center"><button class="button secondary" data-view="${isToday?'home':'calendar'}">${isToday?'今天先到這裡':'回月曆'}</button></div></section>`;
  if(isToday){ROOT.querySelector('#daily-spell').onclick=()=>startPractice('c2e');ROOT.querySelector('#extra-review').onclick=()=>startExtra('review');ROOT.querySelector('#extra-preview').onclick=()=>startExtra('preview');}
  ROOT.querySelector('[data-view]').onclick=e=>showView(e.currentTarget.dataset.view);updateSyncTag();
 }
@@ -1275,11 +1243,12 @@ function renderLibrary(){const query=libraryQuery.trim().toLocaleLowerCase();
  ROOT.querySelector('#level-vocab').onchange=e=>{libraryLevel=e.target.value;libraryPage=0;renderLibrary();};
  ROOT.querySelector('#library-prev').onclick=()=>{libraryPage--;renderLibrary();};ROOT.querySelector('#library-next').onclick=()=>{libraryPage++;renderLibrary();};ROOT.querySelectorAll('[data-listen-word]').forEach(b=>b.onclick=()=>speak(WORDS_BY_ID.get(b.dataset.listenWord).word));ROOT.querySelectorAll('[data-listen-example]').forEach(b=>b.onclick=()=>speak(sentenceFor(WORDS_BY_ID.get(b.dataset.listenExample))));
 }
-function accountContent(){const rate=S.settings.voiceRate||0.86;return `${hero()}<section class="panel account-panel">${accountBox()}</section><section class="panel"><h2>📲 放到手機主畫面</h2><div class="install-guide" id="install-guide"><p>iPhone：Safari 分享 → 加入主畫面</p><p>Android：Chrome 選單 → 安裝或建立捷徑</p></div><button class="button secondary" id="install-now">加入主畫面</button></section><section class="panel"><h2>🔊 朗讀速度</h2><div class="voice-picker"><button data-voice="0.72" class="voice-choice ${rate<=0.78?'selected':''}">慢速</button><button data-voice="0.86" class="voice-choice ${rate>0.78&&rate<0.97?'selected':''}">標準</button><button data-voice="1" class="voice-choice ${rate>=0.97?'selected':''}">一般</button><button id="voice-demo" class="listen-btn" type="button">🔊 試聽</button></div></section><section class="panel"><h2>👤 我的資料</h2><div class="actions"><button id="export-backup" class="button outline">匯出備份檔</button><label class="button outline import-label" for="import-backup">匯入備份<input id="import-backup" type="file" accept=".json,application/json" hidden></label></div></section>`;}
-function renderAccount(){if(guest){ROOT.innerHTML=guestNotice();accountEvents();return}ROOT.innerHTML=accountContent();accountEvents(); ROOT.querySelector('#export-backup').onclick=()=>downloadBlob(JSON.stringify({version:3,exportedAt:new Date().toISOString(),data:S},null,2),'升B衝A_個人學習備份.json','application/json');
+function accountContent(){const rate=S.settings.voiceRate||0.86;return `${hero()}<section class="panel account-panel">${accountBox()}</section><section class="panel"><h2>📲 放到手機主畫面</h2><div class="install-guide" id="install-guide"><p>iPhone：Safari 分享 → 加入主畫面</p><p>Android：Chrome 選單 → 安裝或建立捷徑</p></div><button class="button secondary" id="install-now">加入主畫面</button></section><section class="panel"><h2>🔊 朗讀速度</h2><div class="voice-picker"><button data-voice="0.72" class="voice-choice ${rate<=0.78?'selected':''}">慢速</button><button data-voice="0.86" class="voice-choice ${rate>0.78&&rate<0.97?'selected':''}">標準</button><button data-voice="1" class="voice-choice ${rate>=0.97?'selected':''}">一般</button><button id="voice-demo" class="listen-btn" type="button">🔊 試聽</button></div></section>${student?"":`<section class="panel"><h2>👤 我的資料</h2><div class="actions"><button id="export-backup" class="button outline">匯出備份檔</button><label class="button outline import-label" for="import-backup">匯入備份<input id="import-backup" type="file" accept=".json,application/json" hidden></label></div></section>`}`;}
+function renderAccount(){if(guest){ROOT.innerHTML=guestNotice();accountEvents();return}ROOT.innerHTML=accountContent();accountEvents(); if(!student){ROOT.querySelector('#export-backup').onclick=()=>downloadBlob(JSON.stringify({version:3,exportedAt:new Date().toISOString(),data:S},null,2),'升B衝A_個人學習備份.json','application/json');
  ROOT.querySelector('#import-backup').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>4*1024*1024){notify('檔案過大');return;}
  try{const pack=JSON.parse(await file.text()),d=pack?.data;if(pack.version!==3||!d||!d.settings||!d.progress||!d.days||!GOALS.includes(d.settings.goal)||Array.isArray(d.progress)||Array.isArray(d.days)||typeof d.progress!=='object'||typeof d.days!=='object')throw new Error('檔案格式不正確');if(Object.keys(d.progress).some(id=>!WORDS_BY_ID.has(id)))throw new Error('包含陌生的字庫項目');
  if(!confirm('將備份合併進目前的學習進度？'))return;S=mergeStates(S,d);persist();notify('備份已合併');showView('home');}catch(err){notify('匯入失敗：'+err.message);}};
+ }
  ROOT.querySelectorAll('[data-voice]').forEach(b=>b.onclick=()=>{S.settings.voiceRate=Number(b.dataset.voice);persist();renderAccount();});
  ROOT.querySelector('#voice-demo').onclick=()=>speak('I study English every day.');
  ROOT.querySelector('#install-now').onclick=installApp;const guide=ROOT.querySelector('#install-guide');if(isStandalone())guide.innerHTML='<p>✓ 已經從主畫面開啟</p>';
@@ -1288,6 +1257,7 @@ function downloadBlob(contents,name,mime){const blob=new Blob([contents],{type:m
 function isStandalone(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}
 function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
 async function installApp(){if(isStandalone()){notify('已經放到主畫面囉');return;}
+ if(!classId){notify('請先從老師的 QR Code 或網址開啟，再加入主畫面');return}
  if(installPrompt){const prompt=installPrompt;installPrompt=null;try{await prompt.prompt();await prompt.userChoice;}catch(e){console.warn('install prompt:',e);}return;}
  notify(isIOS()?'請用 Safari 分享選單 → 加入主畫面':'請在 Chrome 的選單中選「安裝或建立捷徑」，再選「安裝」');
 }
@@ -1479,7 +1449,7 @@ async function startTeacher(){
  }catch{board.error()}
 }
 
-async function init(){if(location.pathname.endsWith('/teacher.html'))return startTeacher();bindGlobalUI();try{await prepareClass();WORDS=await loadWordsData();const andWord=WORDS.find(x=>x.id==="and");if(andWord?.chinese==="和；而且")andWord.chinese="和；以及；而且";if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005||WORDS.some(w=>!CLOZE?.[w.id]?.[2]))throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+async function init(){if(location.pathname.endsWith('/teacher.html'))return startTeacher();bindGlobalUI();try{readyEntry=openStudentLink(location.hash);await readyEntry;WORDS=await loadWordsData();const andWord=WORDS.find(x=>x.id==="and");if(andWord?.chinese==="和；而且")andWord.chinese="和；以及；而且";if(WORDS.length!==2005||new Set(WORDS.map(x=>x.id)).size!==2005||WORDS.some(w=>!CLOZE?.[w.id]?.[2]))throw new Error('官方字庫數量或ID不一致');WORDS_BY_ID=new Map(WORDS.map(w=>[w.id,w]));S=loadLocal(localKey);updateSyncTag();const params=new URLSearchParams(location.search);showView(params.get('view')==='calendar'?'calendar':'home');if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
  }catch(e){ROOT.innerHTML='<section class="panel"><h2>暫時無法開啟練習（B01）</h2><p>請確認網路後重試，請勿清除網站資料。</p><button class="button" id="retry-load">重新載入</button></section>';pkEl('retry-load').onclick=()=>location.reload()}}
 window.__VOCAB_TEST__={today,dateTaipei,addDays,diffDays,getWords:()=>WORDS,getState:()=>S,makePlan:startPlan,dateProjection,lightMetrics,groupOf,go:showView,mergeStates,installApp,startPractice,startExtra,questionMode};
 init();
